@@ -1,0 +1,271 @@
+---
+title: "vision_eda"
+author: "Dylan Shukla"
+date: "2025-11-24"
+output: html_document
+---
+## Setting Up
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+knitr::opts_knit$set(root.dir = "/Users/dylan/thesis")
+```
+
+```{r, message=FALSE}
+library(tidyverse)
+library(dplyr)
+library(knitr)
+library(tidyr)
+library(skimr)
+library(gtsummary)
+library(xfun)
+```
+
+```{r}
+source("code/vision_wide.R")
+
+baseline_df <- read.csv("data/base_dat.csv", header = T,row.names = 1)
+acute_df <- read.csv("data/final_acute_dataset_deliverable.csv",header = T)
+
+final_df <- prepare_final_wide()
+```
+
+## Descriptives
+```{r}
+# number of participants at baseline
+length(unique(baseline_df$id))
+```
+
+```{r}
+skim(baseline_df)
+```
+
+```{r}
+# summary statistics for baseline vars
+baseline_df <- baseline_df %>%
+  mutate(sex_birth = factor(sex_birth, levels = c(1, 2), labels = c("Female", "Male")))
+
+(desc_table <- baseline_df %>% 
+  tbl_summary(
+    missing = "ifany",
+    include = c(age_derived,sex_birth,bmi_v2_derived,race_ethn_derived,cig_cur_v2,cig_past_total_v2,current_smoke_vape_derived,comorbidity_derived,hosp,covid_symp_v2,vax_yn),
+    statistic = list(
+      all_continuous() ~ "{mean} ({sd})",
+      all_categorical() ~ "{n} / {N} ({p}%)"
+    ),
+    digits = all_continuous() ~ 2,
+    missing_text = "Missing"
+  )
+)
+```
+
+```{r}
+numvars <- c("age_derived","bmi_v2_derived","weight_v2","days_since_symptom_onset","months_since_vax_derived")
+catvars <-c("comorbidity_derived","race_ethn_derived","vax_yn","riskcat_derived","days_since_positive_derived","covid_care","covid_hosp_v2","covid_symp_v2","current_smoke_vape_derived","days_since_symptom_onset","former_smoke_vape_derived","hosp","household2_v2","inc_answers","last_vaccine_2","long_covid_bl","mol_baseline_derived","pax_baseline_derived","preg_cur_yn","prior_infection_sim_derived","urban_rural_derived","vax_number","vaxcat_sim_derived")
+```
+
+## Histograms/Bar Charts
+```{r,fig.width=14,fig.height=10}
+# numerical vars histograms
+df_long <- baseline_df %>%
+  select(all_of(numvars)) %>%
+  pivot_longer(
+    cols = everything(),
+    names_to = "variable",
+    values_to = "value"
+  )
+
+ggplot(df_long, aes(x = value)) +
+  geom_histogram(bins = 30,fill = "lightblue") +
+  facet_wrap(~ variable, scales = "free") +
+  theme_minimal() +
+  labs(title = "Histograms of Baseline Variables",
+       x = "Value",
+       y = "Count")
+
+# categorical vars bar charts
+temp_df <- baseline_df %>% mutate(across(all_of(catvars), factor))
+
+df_long <- temp_df %>%
+  select(all_of(catvars)) %>%
+  pivot_longer(
+    cols = everything(),
+    names_to = "variable",
+    values_to = "value"
+  )
+
+ggplot(df_long, aes(x = value)) +
+  geom_bar(fill = "lightblue") +
+  facet_wrap(~ variable, scales = "free") +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1)) +
+  labs(title = "Bar Graph of Baseline Variables",
+       x = "Value")
+```
+
+```{r,fig.width=20}
+acute_df %>% 
+  mutate(day = factor(redcap_event_name, levels = c("baseline_day_1_arm_1", "day_2_arm_1", "day_3_arm_1", "day_4_arm_1", "day_5_arm_1", "day_6_arm_1", "day_7_arm_1", "day_8_arm_1", "day_9_arm_1", "day_10_arm_1", "day_11_arm_1", "day_12_arm_1", "day_13_arm_1", "day_14_arm_1"))) %>% 
+  filter(!is.na(symptoms_cur)) %>% 
+  group_by(day) %>% 
+  ggplot(aes(day,fill = factor(symptoms_cur))) +
+  geom_bar(position="fill") +
+  theme(
+    legend.text  = element_text(size = 14),
+    legend.title = element_text(size = 15),
+    axis.text.x  = element_text(size = 12.5),
+    axis.text.y  = element_text(size = 15),
+    axis.title.x = element_text(size = 15),
+    axis.title.y = element_text(size = 15)
+  )
+```
+
+## Outcome Variable
+
+```{r}
+# symptom presence distribution over days
+table(acute_df$redcap_event_name,acute_df$sym_yn)
+
+temp_df <- acute_df %>%
+  mutate(redcap_event_name = factor(redcap_event_name, levels = c("baseline_day_1_arm_1", "day_2_arm_1", "day_3_arm_1", "day_4_arm_1", "day_5_arm_1", "day_6_arm_1", "day_7_arm_1", "day_8_arm_1", "day_9_arm_1", "day_10_arm_1", "day_11_arm_1", "day_12_arm_1", "day_13_arm_1", "day_14_arm_1")), id = factor(id))
+
+day_labels <- c(
+"baseline_day_1_arm_1" = "Day 1","day_2_arm_1"  = "Day 2","day_3_arm_1"  = "Day 3","day_4_arm_1"  = "Day 4","day_5_arm_1"  = "Day 5","day_6_arm_1"  = "Day 6","day_7_arm_1"  = "Day 7","day_8_arm_1"  = "Day 8","day_9_arm_1"  = "Day 9","day_10_arm_1" = "Day 10","day_11_arm_1" = "Day 11","day_12_arm_1" = "Day 12","day_13_arm_1" = "Day 13","day_14_arm_1" = "Day 14")
+
+temp_df %>%
+  group_by(redcap_event_name) %>%
+  summarise(prop_symptom = mean(sym_yn == 1, na.rm = TRUE)) %>%
+  ggplot(aes(x = redcap_event_name, y = prop_symptom*100)) +
+  geom_line(colour = "salmon",group = 1) +
+  geom_point(colour = "salmon") +
+  scale_x_discrete(limits = names(day_labels),labels = day_labels) +
+  labs(x = "Day", y = "Patients Reporting Symptoms of COVID-19 (%)") +
+  theme_minimal() +
+  theme(axis.text = element_text(size = 9))
+```
+
+```{r}
+# outcome variable trend over days
+#set.seed(123)
+
+# sym_baseline_ids <- acute_df %>% filter(redcap_event_name=="baseline_day_1_arm_1",sym_yn==1) %>% pull(id) %>% unique()
+# temp_df <- acute_df %>% filter(id %in% sym_baseline_ids)
+
+sample_ids <- sample(unique(acute_df$id), size = 15)
+sample_acute <- acute_df %>% filter(id %in% sample_ids)
+sample_acute <- sample_acute %>%
+  mutate(redcap_event_name = factor(redcap_event_name, levels = c("baseline_day_1_arm_1", "day_2_arm_1", "day_3_arm_1", "day_4_arm_1", "day_5_arm_1", "day_6_arm_1", "day_7_arm_1", "day_8_arm_1", "day_9_arm_1", "day_10_arm_1", "day_11_arm_1", "day_12_arm_1", "day_13_arm_1", "day_14_arm_1")), id = factor(id))
+
+ggplot(sample_acute, aes(x = redcap_event_name, y = sym_yn, group = id, colour = id)) +
+  geom_line(alpha = 0.7, linewidth = 1.2) +
+  geom_point(alpha = 0.5) +
+  scale_y_continuous(breaks = c(0, 1), labels = c("No", "Yes")) +
+  labs(x = "Days", y = "Symptom (Yes/No)") +
+  theme_minimal() #+
+  # theme(
+  #   panel.grid.major.x = element_blank(),
+  #   panel.grid.minor.x = element_blank()
+  # )
+
+# check proportions across time periods
+# panel figure could include 
+```
+
+```{r, fig.width=13,fig.height=7}
+# outcome variable trend over days
+#set.seed(123)
+
+# sym_baseline_ids <- acute_df %>% filter(redcap_event_name=="baseline_day_1_arm_1",sym_yn==1) %>% pull(id) %>% unique()
+# temp_df <- acute_df %>% filter(id %in% sym_baseline_ids)
+
+sample_acute <- acute_df %>% group_by(id) %>% filter(n_distinct(redcap_event_name) == 14) %>% ungroup()
+
+sample_ids <- sample(unique(sample_acute$id), size = 1)
+sample_acute <- sample_acute %>% filter(id %in% c(8104,4607,9230,10286)) #id %in% sample_ids
+sample_acute <- sample_acute %>%
+  mutate(redcap_event_name = factor(redcap_event_name, levels = c("baseline_day_1_arm_1", "day_2_arm_1", "day_3_arm_1", "day_4_arm_1", "day_5_arm_1", "day_6_arm_1", "day_7_arm_1", "day_8_arm_1", "day_9_arm_1", "day_10_arm_1", "day_11_arm_1", "day_12_arm_1", "day_13_arm_1", "day_14_arm_1")), id = factor(id))
+
+day_labels <- c(
+"baseline_day_1_arm_1" = "Day 1","day_2_arm_1"  = "Day 2","day_3_arm_1"  = "Day 3","day_4_arm_1"  = "Day 4","day_5_arm_1"  = "Day 5","day_6_arm_1"  = "Day 6","day_7_arm_1"  = "Day 7","day_8_arm_1"  = "Day 8","day_9_arm_1"  = "Day 9","day_10_arm_1" = "Day 10","day_11_arm_1" = "Day 11","day_12_arm_1" = "Day 12","day_13_arm_1" = "Day 13","day_14_arm_1" = "Day 14")
+
+ggplot(sample_acute, aes(x = redcap_event_name, y = sym_yn, group = id, colour = id)) +
+  geom_line(alpha = 0.7, linewidth = 1.2) +
+  geom_point(alpha = 0.5) +
+  scale_x_discrete(labels = day_labels) +
+  scale_y_continuous(breaks = c(0, 1), labels = c("No", "Yes")) +
+  labs(x = "Days of Diary Entry", y = "Symptom (Yes/No)") +
+  theme_minimal() +
+  theme(
+    legend.text = element_text(size = 11), legend.title = element_text(size = 12), axis.text = element_text(size = 11),axis.title = element_text(size = 12)
+  )
+
+ggplot(sample_acute, aes(x = redcap_event_name, y = sym_yn, group = id)) +
+  geom_line(alpha = 0.7, linewidth = 1.2, colour = "steelblue") +
+  geom_point(alpha = 0.5, colour = "steelblue") +
+  scale_x_discrete(labels = day_labels) +
+  scale_y_continuous(breaks = c(0, 1), labels = c("No", "Yes")) +
+  labs(x = "Day of Diary Entry", y = "Symptoms Related to COVID-19 (Yes/No)") +
+  facet_wrap(~ id, ncol = 2) +
+  theme_minimal() +
+  theme(
+    legend.position = "none",
+    strip.text = element_blank(),
+    strip.background = element_blank(),
+
+    # keep only horizontal gridlines
+    panel.grid.major.y = element_blank(),
+    panel.grid.minor = element_blank(),
+    panel.grid.major.x = element_line(linewidth = 0.3, colour = "grey80"),
+
+    # add black box around each panel
+    panel.border = element_rect(color = "black", fill = NA, linewidth = 0.8),
+
+    axis.text.y = element_text(size = 16),
+    axis.text.x = element_text(size = 16, angle = 45, hjust = 1),
+    axis.title = element_text(size = 16)
+  )
+```
+
+```{r}
+x <- acute_df %>% filter(id == 1979)
+# outcome variable trend over days
+#set.seed(123)
+
+# sym_baseline_ids <- acute_df %>% filter(redcap_event_name=="baseline_day_1_arm_1",sym_yn==1) %>% pull(id) %>% unique()
+# temp_df <- acute_df %>% filter(id %in% sym_baseline_ids)
+
+sample_ids <- c(2)
+sample_acute <- acute_df %>% filter(id %in% sample_ids)
+sample_acute <- sample_acute %>%
+  mutate(redcap_event_name = factor(redcap_event_name, levels = c("baseline_day_1_arm_1", "day_2_arm_1", "day_3_arm_1", "day_4_arm_1", "day_5_arm_1", "day_6_arm_1", "day_7_arm_1", "day_8_arm_1", "day_9_arm_1", "day_10_arm_1", "day_11_arm_1", "day_12_arm_1", "day_13_arm_1", "day_14_arm_1")), id = factor(id))
+
+ggplot(sample_acute, aes(x = redcap_event_name, y = sym_yn, group = id, colour = id)) +
+  geom_line(alpha = 0.7, linewidth = 1.2) +
+  geom_point(alpha = 0.5) +
+  scale_y_continuous(breaks = c(0, 1), labels = c("No", "Yes")) +
+  labs(x = "Days", y = "Symptom (Yes/No)") +
+  theme_minimal() #+
+  # theme(
+  #   panel.grid.major.x = element_blank(),
+  #   panel.grid.minor.x = element_blank()
+  # )
+
+# check proportions across time periods
+# panel figure could include 
+```
+
+
+## Missingness
+
+```{r,fig.height=20}
+gg_miss_var(acute_df, facet = redcap_event_name)
+```
+
+```{r,fig.height=20}
+naniar::gg_miss_var(baseline_df)
+```
+
+
+
+
+
+

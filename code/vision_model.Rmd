@@ -1,0 +1,1518 @@
+---
+title: "vision_model"
+author: "Dylan Shukla"
+date: "2025-12-20"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+knitr::opts_knit$set(root.dir = "/Users/dylan/thesis")
+```
+
+# Setting Up
+
+```{r, include=F}
+library(tidyverse)
+library(dplyr)
+library(knitr)
+library(tidyr)
+library(gtsummary)
+library(caret)
+library(keras3)
+library(naniar)
+library(e1071)
+library(xgboost) # installed older version, repos = "https://p3m.dev/cran/2025-12-01"
+library(pROC)
+library(glmnet)
+library(randomForest)
+library(keras3)
+library(ranger)
+library(patchwork)
+library(cowplot)
+```
+
+```{r}
+source("code/vision_wide.R")
+
+baseline_df <- read.csv("data/base_dat.csv", header = T,row.names = 1)
+acute_df <- read.csv("data/final_acute_dataset_deliverable.csv",header = T)
+```
+
+```{r}
+# obtain analysis set based on overlapping windows
+acute_df <- acute_df %>% filter(der_overlap_flag==1)
+```
+
+
+# Pre-processing
+
+## Wide Dataset
+
+```{r}
+# feature set 1
+acute_features_1 <- acute_df %>% dplyr::select(
+  id,redcap_event_name,der_overlap_days_since_sx_onset,sym_yn,flu_acute_yn,nvd_acute_yn,heent_acute_yn,mental_acute_yn,other_acute_yn,additional_acute_yn,fever,sob_rest,sob_activity,cough,chills,headache,sore_throat,pain,weakness,joint,fatigue,nausea,vomit,diarrhea,runny_nose,taste_none,smell_none,ringing,vision,concentration,memory,dizzy,tachycardia,chest_pain,rash,tingling,symptoms_cur,health_cur,pre_health,school_work
+  )
+
+baseline_features_1 <- baseline_df %>% dplyr::select(
+  id,age_derived,bmi_v2_derived,weight_v2,days_since_symptom_onset,months_since_vax_derived,comorbidity_derived,race_ethn_derived,vax_yn,riskcat_derived,days_since_positive_derived,covid_care,covid_hosp_v2,covid_symp_v2,current_smoke_vape_derived,days_since_symptom_onset,former_smoke_vape_derived,hosp,household2_v2,inc_answers,last_vaccine_2,long_covid_bl,mol_baseline_derived,pax_baseline_derived,preg_cur_yn,prior_infection_sim_derived,urban_rural_derived,vax_number,vaxcat_sim_derived
+  )
+```
+
+```{r}
+# feature set 2 (low missingness)
+acute_features_2 <- acute_df %>% dplyr::select(
+  id,redcap_event_name,sym_yn,health_cur,pre_health
+  )
+
+baseline_features_2 <- baseline_df %>% dplyr::select(
+  id,age_derived,bmi_v2_derived,weight_v2,comorbidity_derived,race_ethn_derived,vax_yn,covid_care,covid_symp_v2,current_smoke_vape_derived,former_smoke_vape_derived,hosp,inc_answers,prior_infection_sim_derived,urban_rural_derived,vax_number,vaxcat_sim_derived,covid_symp2_v2___1,covid_symp2_v2___2,covid_symp2_v2___3,covid_symp2_v2___4,covid_symp2_v2___5,covid_symp2_v2___6,covid_symp2_v2___7,covid_symp2_v2___8,covid_symp2_v2___9,covid_symp2_v2___10,covid_symp2_v2___11,covid_symp2_v2___12,covid_symp2_v2___13,covid_symp2_v2___14,covid_symp2_v2___15,prevention_yn,sex_birth,household_numb,treat_yn, days_since_symptom_onset
+  )
+```
+
+
+```{r}
+# for lstm preparation
+## function applied to several windows
+final_lstm_sets <- build_sliding_datasets_lstm(acute_features_2,baseline_features_2,windows = 1:7)
+
+## single window application
+final_lstm_df <- prepare_lstm_wide(acute_features_2, baseline_features_2,window_start = 1, window_end = 7)
+
+# removing empty/NA values for features
+final_lstm_df <- final_lstm_df[complete.cases(final_lstm_df), ]
+final_lstm_df <- final_lstm_df[apply(final_lstm_df, 1, function(x) !any(x == "")), ]
+final_lstm_df <- final_lstm_df %>%
+      filter(!if_any(contains("covid_care"), ~ .x == 88))
+```
+
+```{r}
+# create final wide datasets for days 1-7,...,1-13 for traditional ml preparation
+windows <- 1:7
+final_traditional_sets <- build_sliding_datasets(acute_features_2,baseline_features_2,windows)
+
+# for traditional ml preparation
+final_traditional_df <- prepare_traditional_wide(acute_features_2,baseline_features_2,window_start = 1,window_end = 1)
+
+## remove participants with missing or empty
+final_traditional_df <- final_traditional_df[complete.cases(final_traditional_df), ]
+
+### Check if any element in a row is an empty string
+final_traditional_df <- final_traditional_df[apply(final_traditional_df, 1, function(x) !any(x == "")), ]
+
+### remove rows of NA (labeled 88) for covid_care
+final_traditional_df <- final_traditional_df[final_traditional_df$covid_care != 88, ]
+```
+
+### Test/Train Split
+
+```{r}
+set.seed(6174)
+
+n <- nrow(final_traditional_df)
+train_idx <- sample(seq_len(n), size = floor(0.8 * n))
+
+train_lstm_wide <- final_lstm_df[train_idx, ]
+test_lstm_wide  <- final_lstm_df[-train_idx, ]
+
+train_traditional_wide <- final_traditional_df[train_idx, ]
+test_traditional_wide  <- final_traditional_df[-train_idx, ]
+```
+
+
+# Scaling/Normalization & Factoring
+```{r}
+# training data
+train_traditional_wide <- train_traditional_wide %>%
+  mutate(across(c(contains("pre_health"),vax_yn,covid_symp_v2,current_smoke_vape_derived,former_smoke_vape_derived,hosp,inc_answers,urban_rural_derived,prior_infection_sim_derived,prevention_yn,covid_symp2_v2___1:covid_symp2_v2___15,treat_yn,sex_birth), as.factor))
+
+## one-hot encode variables "vaxcat_sim_derived","comorbidity_derived", "race_ethn_derived"
+dummies <- model.matrix(~ vaxcat_sim_derived - 1, data = train_traditional_wide)
+### bind back to original data (and optionally drop the original)
+train_traditional_wide <- cbind(train_traditional_wide[ , !(names(train_traditional_wide) %in% "vaxcat_sim_derived")], dummies)
+
+dummies <- model.matrix(~ comorbidity_derived - 1, data = train_traditional_wide)
+### bind back to original data (and optionally drop the original)
+train_traditional_wide <- cbind(train_traditional_wide[ , !(names(train_traditional_wide) %in% "comorbidity_derived")], dummies)
+
+dummies <- model.matrix(~ race_ethn_derived - 1, data = train_traditional_wide)
+### bind back to original data (and optionally drop the original)
+train_traditional_wide <- cbind(train_traditional_wide[ , !(names(train_traditional_wide) %in% "race_ethn_derived")], dummies)
+
+## ordinal leveling health_cur, covid_care
+lvls_health_cur <- c("Poor","Fair","Good","Very Good","Excellent")
+
+train_traditional_wide <- train_traditional_wide %>%
+  mutate(across(contains("health_cur"),
+                ~ factor(.x, levels = 1:5,labels = lvls_health_cur, ordered = TRUE)))
+
+train_traditional_wide$covid_care <- factor(
+  train_traditional_wide$covid_care, levels = c(1,2,3,4), labels = c("None", "Once", "2-4 times", "5 or more times"), ordered = TRUE
+  )
+
+## bin vax_number, household_numb
+train_traditional_wide <- train_traditional_wide %>%
+  mutate(vax_number = case_when(
+    vax_number <= 3 ~ "1-3",
+    vax_number <= 6 & vax_number > 3 ~ "4-6",
+    vax_number >= 7 ~ "7+"),
+    household_numb = case_when(
+      household_numb <= 1 ~ "Alone",
+      household_numb == 2 ~ "2",
+      household_numb >= 3 ~ "3+"
+    ))
+
+train_traditional_wide$vax_number <- factor(train_traditional_wide$vax_number,levels = c("1-3","4-6","7+"),ordered = TRUE)
+
+train_traditional_wide$household_numb <- factor(train_traditional_wide$household_numb, levels=c("Alone","2","3+"),ordered = T)
+
+## factor target variable
+train_traditional_wide$sym_yn_d14 <- factor(train_traditional_wide$sym_yn_d14,levels = c(0, 1),labels = c("No", "Yes"))
+
+# remove features with one level, train
+train_traditional_wide <- train_traditional_wide[, sapply(train_traditional_wide, function(x) length(unique(x)) > 1)]
+
+# test data
+test_traditional_wide <- test_traditional_wide %>%
+  mutate(across(c(contains("pre_health"),vax_yn,covid_symp_v2,current_smoke_vape_derived,former_smoke_vape_derived,hosp,inc_answers,urban_rural_derived,prior_infection_sim_derived,prevention_yn,covid_symp2_v2___1,covid_symp2_v2___2,covid_symp2_v2___3,covid_symp2_v2___4,covid_symp2_v2___5,covid_symp2_v2___6,covid_symp2_v2___7,covid_symp2_v2___8,covid_symp2_v2___9,covid_symp2_v2___10,covid_symp2_v2___11,covid_symp2_v2___12,covid_symp2_v2___13,covid_symp2_v2___14,covid_symp2_v2___15,treat_yn,sex_birth), as.factor))
+
+## one-hot encode variables "vaxcat_sim_derived","comorbidity_derived", "race_ethn_derived"
+dummies <- model.matrix(~ vaxcat_sim_derived - 1, data = test_traditional_wide)
+### bind back to original data (and optionally drop the original)
+test_traditional_wide <- cbind(test_traditional_wide[ , !(names(test_traditional_wide) %in% "vaxcat_sim_derived")], dummies)
+
+dummies <- model.matrix(~ comorbidity_derived - 1, data = test_traditional_wide)
+### bind back to original data (and optionally drop the original)
+test_traditional_wide <- cbind(test_traditional_wide[ , !(names(test_traditional_wide) %in% "comorbidity_derived")], dummies)
+
+dummies <- model.matrix(~ race_ethn_derived - 1, data = test_traditional_wide)
+### bind back to original data (and optionally drop the original)
+test_traditional_wide <- cbind(test_traditional_wide[ , !(names(test_traditional_wide) %in% "race_ethn_derived")], dummies)
+
+## ordinal leveling health_cur, covid_care
+lvls_health_cur <- c("Poor","Fair","Good","Very Good","Excellent")
+
+test_traditional_wide <- test_traditional_wide %>%
+  mutate(across(contains("health_cur"),
+                ~ factor(.x, levels = 1:5,labels = lvls_health_cur, ordered = TRUE)))
+
+test_traditional_wide$covid_care <- factor(
+  test_traditional_wide$covid_care, levels = c(1,2,3,4), labels = c("None", "Once", "2-4 times", "5 or more times"), ordered = TRUE
+  )
+
+## bin vax_number
+test_traditional_wide <- test_traditional_wide %>%
+  mutate(vax_number = case_when(
+    vax_number <= 3 ~ "1-3",
+    vax_number <= 6 & vax_number > 3 ~ "4-6",
+    vax_number >= 7 ~ "7+"),
+    household_numb = case_when(
+      household_numb <= 1 ~ "Alone",
+      household_numb == 2 ~ "2",
+      household_numb >= 3 ~ "3+"
+    ))
+
+test_traditional_wide$vax_number <- factor(test_traditional_wide$vax_number,levels = c("1-3","4-6","7+"),ordered = TRUE)
+
+test_traditional_wide$household_numb <- factor(test_traditional_wide$household_numb, levels=c("Alone","2","3+"),ordered = T)
+
+## factor target variable
+test_traditional_wide$sym_yn_d14 <- factor(test_traditional_wide$sym_yn_d14,levels = c(0, 1),labels = c("No", "Yes"))
+
+# remove features with one level, test
+test_traditional_wide <- test_traditional_wide[, sapply(test_traditional_wide, function(x) length(unique(x)) > 1)]
+```
+
+```{r}
+# train/test split and factor/bin features
+processed_sets <- lapply(final_traditional_sets, preprocess_traditional)
+names(processed_sets) <- names(final_traditional_sets)
+```
+
+```{r}
+# train/test split for lstm
+processed_sets_lstm <- lapply(final_lstm_sets, preprocess_lstm)
+names(processed_sets_lstm) <- names(final_lstm_sets)
+```
+
+
+# Modeling
+
+## lstm
+```{r}
+## build tensors
+predictor_cols <- setdiff(names(train_lstm_wide),c("id", "sym_yn_d14"))
+
+day1_cols <- predictor_cols[grepl("_d1$", predictor_cols)]
+day1_cols <- sort(day1_cols)
+
+n_features <- length(day1_cols)
+n_samples  <- nrow(train_lstm_wide)
+X_train <- array(NA, dim = c(n_samples, 7, n_features))
+
+for (t in 1:7) {
+  cols_t <- gsub("_d1$", paste0("_d", t), day1_cols)
+
+  # safety check (highly recommended)
+  if (!all(cols_t %in% names(train_lstm_wide))) {
+    stop(paste("Missing columns for day", t))
+  }
+
+  X_train[, t, ] <- as.matrix(train_lstm_wide[, cols_t])
+}
+
+y_train <- train_lstm_wide$sym_yn_d14
+```
+
+```{r}
+# train tensor construction
+out <- build_lstm_tensor(train_lstm_wide, timesteps = 7)
+X_train <- out$X
+feature_names <- out$feature_names
+```
+
+```{r}
+# test tensor construction
+out_test <- build_lstm_tensor(test_lstm_wide, timesteps = 7)
+X_test <- out_test$X
+feature_test_names <- out_test$feature_names
+```
+
+```{r}
+# scaling continuous values for train
+continuous_features <- c("age_derived","bmi_v2_derived","weight_v2")
+feature_idx <- which(feature_names %in% continuous_features)
+
+# safety check
+stopifnot(length(feature_idx) == length(continuous_features))
+
+# compute mean & sd across subjects AND time
+means <- apply(X_train[, , feature_idx, drop = FALSE], 3, mean, na.rm = TRUE)
+sds   <- apply(X_train[, , feature_idx, drop = FALSE], 3, sd, na.rm = TRUE)
+
+# scale
+for (j in seq_along(feature_idx)) {
+  X_train[, , feature_idx[j]] <-
+    (X_train[, , feature_idx[j]] - means[j]) / sds[j]
+}
+```
+
+```{r}
+# scaling continuous values for test
+continuous_features <- c("age_derived","bmi_v2_derived","weight_v2")
+feature_idx <- which(feature_test_names %in% continuous_features)
+
+# safety check
+stopifnot(length(feature_idx) == length(continuous_features))
+
+# compute mean & sd across subjects AND time
+means <- apply(X_test[, , feature_idx, drop = FALSE], 3, mean, na.rm = TRUE)
+sds   <- apply(X_test[, , feature_idx, drop = FALSE], 3, sd, na.rm = TRUE)
+
+# scale
+for (j in seq_along(feature_idx)) {
+  X_test[, , feature_idx[j]] <-
+    (X_test[, , feature_idx[j]] - means[j]) / sds[j]
+}
+```
+
+```{r}
+set.seed(6174)
+tensorflow::set_random_seed(6174)
+# train days 1-7, test on symptom at day 14
+timesteps <- 7
+n_features <- dim(X_train)[3]
+
+model <- keras_model_sequential()
+model %>% 
+  layer_lstm(units = 8,
+             input_shape = c(timesteps, n_features),
+             return_sequences = FALSE) %>%
+  layer_dense(units = 1) %>% 
+  layer_activation('sigmoid')
+
+model %>% compile(
+  loss = "binary_crossentropy",
+  optimizer = "adam",
+  metrics = c("accuracy","AUC")
+)
+
+history <- model %>% fit(
+  X_train, y_train,
+  batch_size = 32,
+  epochs = 15,
+  validation_split = 0.2
+)
+```
+
+```{r}
+y_prob <- model %>% predict(X_test)
+y_test <- test_lstm_wide$sym_yn_d14
+
+roc_obj <- roc(y_test, as.numeric(y_prob))
+auc(roc_obj)
+```
+
+```{r}
+model %>% evaluate(X_test,y_test,batch_size = 32)
+```
+
+
+```{r}
+# function implementation of lstm
+## includes tensor construction, scaling for numeric features, and training
+results_d7 <- run_lstm_model(
+  train_data = train_lstm_wide,
+  test_data = test_lstm_wide,
+  timesteps = 7
+)
+```
+
+```{r}
+timestep_values <- 7:13
+
+model_results_lstm <- lapply(seq_along(processed_sets_lstm), function(i) {
+  
+  timesteps   <- timestep_values[i]
+  current_set <- processed_sets_lstm[[i]]
+  
+  cat(sprintf("\n=== Running LSTM for timesteps = %d (%s) ===\n",
+              timesteps, names(processed_sets_lstm)[i]))
+  
+  run_lstm_single(
+    train_data = current_set$train,
+    test_data  = current_set$test,
+    timesteps  = timesteps,
+    seed       = 6174
+  )
+})
+names(model_results_lstm) <- names(processed_sets_lstm)
+```
+
+```{r}
+results_table_lstm <- create_results_table_lstm_2(model_results_lstm, timestep_values)
+print(results_table_lstm)
+```
+
+```{r,fig.width=12}
+plot_df <- data.frame(
+  Window    = names(model_results_lstm),
+  Timesteps = timestep_values,
+  AUC       = sapply(model_results_lstm, function(x) x$auc_val),
+  AUC_SD    = sapply(model_results_lstm, function(x) x$auc_sd)
+) %>%
+  mutate(
+    window_end   = as.numeric(sub(".*_1", "", Window)),
+    window_label = paste0("Days 1–", window_end),
+    window_label = factor(window_label,
+                          levels = c("Days 1–7", "Days 1–8", "Days 1–9",
+                                     "Days 1–10", "Days 1–11", "Days 1–12",
+                                     "Days 1–13"))
+  )
+```
+
+```{r}
+ggplot(plot_df, aes(x = window_label, y = AUC, group = 1)) +
+  geom_line(color = "steelblue", linewidth = 0.8) +
+  geom_errorbar(
+    aes(ymin = AUC - AUC_SD,
+        ymax = AUC + AUC_SD),
+    width = 0.25,
+    color = "steelblue",
+    linewidth = 1.0
+  ) +
+  geom_point(size = 3, color = "steelblue") +
+  geom_text(
+    aes(y = AUC + AUC_SD, label = sprintf("%.3f", AUC)),
+    position = position_dodge(width = 0.8),
+    vjust = -0.8,
+    size = 3.5,
+    fontface = "bold"
+  ) +
+  geom_hline(yintercept = 0.5, linetype = "dashed", color = "grey50") +
+  scale_y_continuous(limits = c(
+    max(0,   min(plot_df$AUC - plot_df$AUC_SD) - 0.02),
+    min(1,   max(plot_df$AUC + plot_df$AUC_SD) + 0.02)
+  )) +
+  labs(x = "Observation Window",y = "AUC") +
+  theme_bw(base_size = 13) +
+  theme(
+    plot.title       = element_text(face = "bold"),
+    panel.grid.major.x = element_blank(),
+    panel.grid.minor.x = element_blank())
+```
+
+```{r,fig.width=16,fig.height=12}
+make_lstm_plot <- function(plot_df, y_col, sd_col, y_label, title, color) {
+  
+  plot_df <- plot_df %>%
+    rename(Y = all_of(y_col), Y_SD = all_of(sd_col))
+  
+  y_lo <- max(0, min(plot_df$Y - plot_df$Y_SD, na.rm = TRUE) - 0.02)
+  y_hi <- min(1, max(plot_df$Y + plot_df$Y_SD, na.rm = TRUE) + 0.02)
+  
+  ggplot(plot_df, aes(x = window_label, y = Y, group = 1)) +
+    geom_line(color = color, linewidth = 0.8) +
+    geom_errorbar(
+      aes(ymin = Y - Y_SD, ymax = Y + Y_SD),
+      width     = 0.25,
+      color     = color,
+      linewidth = 1.0
+    ) +
+    geom_point(size = 3, color = color) +
+    geom_text(
+      aes(y = Y + Y_SD, label = sprintf("%.3f", Y)),
+      vjust    = -0.8,
+      size     = 5,
+      fontface = "bold"
+    ) +
+    geom_hline(yintercept = 0.5, linetype = "dashed", color = "grey50") +
+    scale_y_continuous(limits = c(y_lo, y_hi)) +
+    labs(x = "Observation Window", y = y_label, title = title) +
+    theme_bw(base_size = 13) +
+    theme(
+      plot.title         = element_text(face = "bold", hjust = 0.5,size = 16),
+      panel.grid.major.x = element_blank(),
+      panel.grid.minor.x = element_blank(),
+      axis.text    = element_text(size = 12),
+      axis.title = element_text(size = 16))
+}
+
+plot_df_lstm <- data.frame(
+  Window   = names(model_results_lstm),
+  Timesteps = timestep_values,
+  # Test metrics
+  AUC      = sapply(model_results_lstm, function(x) x$auc_val),
+  AUC_SD   = sapply(model_results_lstm, function(x) x$auc_sd),
+  Acc      = sapply(model_results_lstm, function(x) x$acc_val),
+  Acc_SD   = sapply(model_results_lstm, function(x) x$acc_sd),
+  # CV metrics
+  CV_AUC   = sapply(model_results_lstm, function(x) x$cv_metrics$cv_auc_mean),
+  CV_AUC_SD= sapply(model_results_lstm, function(x) x$cv_metrics$cv_auc_sd),
+  CV_Acc   = sapply(model_results_lstm, function(x) x$cv_metrics$cv_acc_mean),
+  CV_Acc_SD= sapply(model_results_lstm, function(x) x$cv_metrics$cv_acc_sd)
+) %>%
+  mutate(
+    window_end   = as.numeric(sub(".*_1", "", Window)),
+    window_label = paste0("Days 1\u2013", window_end),
+    window_label = factor(window_label,
+                          levels = paste0("Days 1\u2013", 7:13))
+  )
+
+# Column 1: CV | Column 2: Test
+# Row 1: AUC  | Row 2: Accuracy
+p_cv_auc  <- make_lstm_plot(plot_df_lstm, "CV_AUC",  "CV_AUC_SD",
+                             y_label = "AUC",
+                             title   = "CV AUC",
+                             color   = "steelblue")
+
+p_test_auc <- make_lstm_plot(plot_df_lstm, "AUC",    "AUC_SD",
+                             y_label = "AUC",
+                             title   = "Test AUC",
+                             color   = "darkorange")
+
+p_cv_acc  <- make_lstm_plot(plot_df_lstm, "CV_Acc",  "CV_Acc_SD",
+                             y_label = "Accuracy",
+                             title   = "CV Accuracy",
+                             color   = "steelblue")
+
+p_test_acc <- make_lstm_plot(plot_df_lstm, "Acc",    "Acc_SD",
+                             y_label = "Accuracy",
+                             title   = "Test Accuracy",
+                             color   = "darkorange")
+
+# --- Assemble 2x2 panel (col1 = CV, col2 = Test) ---
+panel <- (p_cv_auc | p_test_auc) /
+         (p_cv_acc | p_test_acc)
+
+panel + plot_annotation(
+  theme   = theme(plot.title = element_text(face = "bold", size = 15, hjust = 0.5))
+)
+
+ggsave(filename = "method2_lstm_panel.png",plot= panel,width= 16,height = 12,dpi= 300,bg = "white")
+```
+
+```{r,fig.width=12, fig.height=10}
+# mlp combined with lstm results plot
+model_results_mlp <- model_results$summary %>% filter(model == "MLP") %>% mutate(window_label = paste0("Days 1-", str_extract(window, "(?<=_1)\\d+")))
+results_table_lstm <- results_table_lstm %>% mutate(model = "LSTM", window_label = paste0("Days 1-", str_extract(Window, "(?<=_1)\\d+")))
+
+keep_col <- c("model", "window_label", "AUC", "AUC_SE", "CV_AUC", "CV_AUC_SE", "Accuracy", "Accuracy_SE", "CV_Accuracy", "CV_Accuracy_SE")
+
+# Combine dataframes
+combined_results_mlp_lstm <- bind_rows(model_results_mlp %>% select(all_of(keep_col)),results_table_lstm %>% select(all_of(keep_col))) %>% mutate(window_label = factor(window_label, levels = paste0("Days 1-", 7:13)))
+
+# Shared aesthetics
+dodge <- position_dodge(width = 0.5)
+
+base_plot <- function(data, y_var, sd_var, y_label, title) {
+  ggplot(data, aes(x = window_label, y = .data[[y_var]], color = model, group = model)) +
+    geom_line(position = dodge) +
+    geom_point(position = dodge, size = 2) +
+    geom_errorbar(
+      aes(ymin = .data[[y_var]] - .data[[sd_var]],
+          ymax = .data[[y_var]] + .data[[sd_var]]),
+      width = 0.2,
+      position = dodge) +
+    geom_text(
+      aes(y = .data[[y_var]] + .data[[sd_var]],  # position just above error bar top
+          label = sprintf("%.3f", .data[[y_var]])),
+      position = dodge,
+      vjust = -0.5,    # nudge above the error bar cap
+      size = 3,
+      show.legend = FALSE) +
+    labs(title = title, x = "Observation Window", y = y_label, color = "Model") +
+    theme_bw() +
+    theme(axis.text.x  = element_text(angle = 45, hjust = 1, size = 11), axis.text.y = element_text(size = 11), plot.title   = element_text(hjust = 0.5, size = 14, face = "bold"), axis.title = element_text(size = 14), legend.position = "bottom", legend.text = element_text(size = 14), legend.title = element_text(size = 14))
+}
+
+# Build 4 plots
+p1 <- base_plot(combined_results_mlp_lstm, "CV_AUC","CV_AUC_SE","AUC","CV AUC")
+p2 <- base_plot(combined_results_mlp_lstm, "AUC", "AUC_SE", "AUC","Test AUC")
+p3 <- base_plot(combined_results_mlp_lstm, "CV_Accuracy", "CV_Accuracy_SE",  "Accuracy", "CV Accuracy")
+p4 <- base_plot(combined_results_mlp_lstm, "Accuracy","Accuracy_SE","Accuracy", "Test Accuracy")
+
+# Combine into 2x2 panel, shared legend
+(lstm_mlp_plot <- (p1 | p2) / (p3 | p4) + plot_layout(guides = "collect") & theme(legend.position = "bottom"))
+
+ggsave(filename = "figures/method2_mlp_lstm_panel.png",plot= lstm_mlp_plot,width= 12,height = 10,dpi= 300,units= "in")
+```
+
+
+## logistic regression
+```{r}
+# logistic regression, 5-fold cv
+enet_grid <- expand.grid(
+    alpha  = c(0.1, 0.25, 0.5, 0.75, 0.9, 1.0),
+    lambda = exp(seq(log(1e-4), log(1), length = 50))
+  )
+
+ctrl <- trainControl(
+  method = "cv",
+  number = 5,
+  classProbs = TRUE,
+  summaryFunction = combined_summary,
+  allowParallel = T
+)
+
+set.seed(6174)
+
+enet_model <- train(
+  sym_yn_d14 ~ . - id,
+  data = train_traditional_wide,
+  method = "glmnet",
+  family = "binomial",
+  trControl = ctrl,
+  tuneGrid = enet_grid,
+  metric = "ROC"
+)
+```
+
+```{r}
+#cv evaluation
+best_row_enet <- enet_model$results[
+  enet_model$results$alpha == enet_model$bestTune$alpha &
+  enet_model$results$lambda == enet_model$bestTune$lambda,
+]
+
+best_row_enet[, c("ROC","Sens","Spec")]
+```
+
+
+```{r}
+# test data evaluation
+## fill missing one-hot encoded vars from train to test with 0
+train_predictors <- setdiff(names(train_traditional_wide),
+                            c("id", "sym_yn_d14"))
+missing_cols <- setdiff(train_predictors,
+                        names(test_traditional_wide))
+for (v in missing_cols) {
+  test_traditional_wide[[v]] <- 0
+}
+
+## results compared to test set
+pred_classes_enet <- predict(enet_model, newdata = test_traditional_wide)
+confusionMatrix(pred_classes_enet, test_traditional_wide$sym_yn_d14)
+
+
+## ROC/AUC
+probs_enet <- predict(enet_model, newdata = test_traditional_wide, type = "prob")[, 1]
+roc_obj_enet <- roc(response = test_traditional_wide$sym_yn_d14, predictor = probs_enet)
+
+plot(roc_obj_enet)
+auc(roc_obj_enet)
+```
+
+```{r}
+# create df for xgb cv and test results
+cv_acc_enet <- mean(enet_model$pred$pred == enet_model$pred$obs)
+cv_auc_enet <- max(enet_model$results$ROC)
+
+enet_prob <- predict(enet_model, test_traditional_wide, type = "prob")[,2]
+enet_pred <- predict(enet_model, test_traditional_wide)
+
+test_acc_enet <- mean(enet_pred == test_traditional_wide$sym_yn_d14)
+test_auc_enet <- auc(test_traditional_wide$sym_yn_d14, enet_prob)
+
+enet_summary <- data.frame(
+  Model = "Elastic Net",
+  CV_Accuracy = cv_acc_enet,
+  Test_Accuracy = test_acc_enet,
+  CV_AUC = cv_auc_enet,
+  Test_AUC = as.numeric(test_auc_enet)
+)
+```
+```{r}
+enet_roc      <- roc(response = test_traditional_wide$sym_yn_d14, predictor = probs_enet)
+enet_auc_var  <- var(enet_roc, method = "bootstrap", boot.n = 1000, boot.stratified = TRUE)
+enet_acc_boot <- bootstrap_accuracy(test_traditional_wide$sym_yn_d14, enet_pred, boot.n = 1000)
+
+enet_cv_folds <- enet_model$resample
+enet_cv_auc_se <- sd(enet_cv_folds$ROC)      / sqrt(nrow(enet_cv_folds))
+enet_cv_acc_se <- sd(enet_cv_folds$Accuracy) / sqrt(nrow(enet_cv_folds))
+
+enet_summary <- data.frame(
+  Model          = "Elastic Net",
+  CV_Accuracy    = cv_acc_enet,
+  CV_Accuracy_SE = enet_cv_acc_se,
+  CV_AUC         = cv_auc_enet,
+  CV_AUC_SE      = enet_cv_auc_se,
+  Test_Accuracy  = as.numeric(confusionMatrix(enet_pred, test_traditional_wide$sym_yn_d14)$overall["Accuracy"]),
+  Test_Accuracy_SE = enet_acc_boot$se,
+  Test_AUC       = as.numeric(auc(enet_roc)),
+  Test_AUC_SE    = sqrt(enet_auc_var)
+)
+```
+
+
+## random forest
+```{r}
+set.seed(6174)
+
+rf_grid <- expand.grid(
+  mtry = c(8, 10, 12),
+  splitrule = "gini",
+  min.node.size = c(1, 5, 10)
+)
+
+rf_model <- train(
+  sym_yn_d14 ~ . - id,
+  data = train_traditional_wide,
+  method = "ranger",
+  trControl = ctrl,
+  tuneGrid = rf_grid,
+  metric = "ROC",
+  num.trees = 500
+)
+
+rf_model
+```
+
+```{r}
+#cv evaluation
+best_rf <- rf_model$results[
+  rf_model$results$mtry == rf_model$bestTune$mtry,
+]
+
+best_rf[, c("ROC", "Sens", "Spec")]
+```
+
+```{r}
+# test evaluation
+pred_classes_rf <- predict(rf_model, newdata = test_traditional_wide)
+confusionMatrix(pred_classes_rf, test_traditional_wide$sym_yn_d14)
+
+## ROC/AUC
+probs_rf <- predict(rf_model, newdata = test_traditional_wide, type = "prob")[, 1]   # positive class probs
+roc_obj_rf <- roc(response = test_traditional_wide$sym_yn_d14, predictor = probs_rf)
+
+plot(roc_obj_rf)
+auc(roc_obj_rf)
+```
+
+```{r}
+# create df for xgb cv and test results
+cv_acc_rf <- mean(rf_model$pred$pred == rf_model$pred$obs)
+cv_auc_rf <- max(rf_model$results$ROC)
+
+rf_prob <- predict(rf_model, test_traditional_wide, type = "prob")[,2]
+rf_pred <- predict(rf_model, test_traditional_wide)
+
+test_acc_rf <- mean(rf_pred == test_traditional_wide$sym_yn_d14)
+test_auc_rf <- auc(test_traditional_wide$sym_yn_d14, rf_prob)
+
+rf_summary <- data.frame(
+  Model = "Random Forest",
+  CV_Accuracy = cv_acc_rf,
+  Test_Accuracy = test_acc_rf,
+  CV_AUC = cv_auc_rf,
+  Test_AUC = as.numeric(test_auc_rf)
+)
+```
+
+```{r}
+rf_roc      <- roc(response = test_traditional_wide$sym_yn_d14, predictor = probs_rf)
+rf_auc_var  <- var(rf_roc, method = "bootstrap", boot.n = 1000, boot.stratified = TRUE)
+rf_acc_boot <- bootstrap_accuracy(test_traditional_wide$sym_yn_d14, rf_pred, boot.n = 1000)
+
+rf_cv_folds <- rf_model$resample
+rf_cv_auc_se <- sd(rf_cv_folds$ROC)      / sqrt(nrow(rf_cv_folds))
+rf_cv_acc_se <- sd(rf_cv_folds$Accuracy) / sqrt(nrow(rf_cv_folds))
+
+rf_summary <- data.frame(
+  Model          = "Random Forest",
+  CV_Accuracy    = cv_acc_rf,
+  CV_Accuracy_SE = rf_cv_acc_se,
+  CV_AUC         = cv_auc_rf,
+  CV_AUC_SE      = rf_cv_auc_se,
+  Test_Accuracy  = as.numeric(confusionMatrix(rf_pred, test_traditional_wide$sym_yn_d14)$overall["Accuracy"]),
+  Test_Accuracy_SE = rf_acc_boot$se,
+  Test_AUC       = as.numeric(auc(rf_roc)),
+  Test_AUC_SE    = sqrt(rf_auc_var)
+)
+```
+
+
+## xgboost
+```{r}
+xgb_grid <- expand.grid(
+  nrounds = c(100, 200),
+  max_depth = c(3, 6),
+  eta = c(0.025, 0.05, 0.1),
+  gamma = 0,
+  colsample_bytree = c(0.7, 1.0),
+  min_child_weight = 1,
+  subsample = c(0.8, 1.0)
+)
+
+xgb_model <- train(
+  sym_yn_d14 ~ . - id,
+  data = train_traditional_wide,
+  method = "xgbTree",
+  trControl = ctrl,
+  tuneGrid = xgb_grid,
+  metric = "ROC",
+  verbosity = 0
+)
+```
+
+```{r}
+# cv evaluation
+best_xgb <- xgb_model$results[which.max(xgb_model$results$ROC), ]
+
+best_xgb[, c(
+  "nrounds","max_depth","eta",
+  "colsample_bytree","subsample",
+  "ROC","Sens","Spec"
+)]
+
+best_params_xgb <- xgb_model$results[5, ]
+
+confusionMatrix(
+  best_pred_xgb$pred,
+  best_pred_xgb$obs
+)$overall["Accuracy"]
+```
+
+```{r}
+# test evaluation
+pred_classes_xgb <- predict(xgb_model, newdata = test_traditional_wide)
+confusionMatrix(pred_classes_xgb, test_traditional_wide$sym_yn_d14)
+
+## ROC/AUC
+probs_xgb <- predict(xgb_model, newdata = test_traditional_wide, type = "prob")[, 1]   # positive class probs
+roc_obj_xgb <- roc(response = test_traditional_wide$sym_yn_d14, predictor = probs_xgb)
+
+plot(roc_obj_xgb)
+auc(roc_obj_xgb)
+```
+
+```{r}
+# create df for xgb cv and test results
+cv_acc_xgb <- mean(xgb_model$pred$pred == xgb_model$pred$obs)
+cv_auc_xgb <- max(xgb_model$results$ROC)
+
+xgb_prob <- predict(xgb_model, test_traditional_wide, type = "prob")[,2]
+xgb_pred <- predict(xgb_model, test_traditional_wide)
+
+test_acc_xgb <- mean(xgb_pred == test_traditional_wide$sym_yn_d14)
+test_auc_xgb <- auc(test_traditional_wide$sym_yn_d14, xgb_prob)
+
+xgb_summary <- data.frame(
+  Model = "XGBoost",
+  CV_Accuracy = cv_acc_xgb,
+  Test_Accuracy = test_acc_xgb,
+  CV_AUC = cv_auc_xgb,
+  Test_AUC = as.numeric(test_auc_xgb)
+)
+```
+
+```{r}
+xgb_roc      <- roc(response = test_traditional_wide$sym_yn_d14, predictor = probs_xgb)
+xgb_auc_var  <- var(xgb_roc, method = "bootstrap", boot.n = 1000, boot.stratified = TRUE)
+xgb_acc_boot <- bootstrap_accuracy(test_traditional_wide$sym_yn_d14, xgb_pred, boot.n = 1000)
+
+xgb_cv_folds <- xgb_model$resample
+xgb_cv_auc_se <- sd(xgb_cv_folds$ROC)      / sqrt(nrow(xgb_cv_folds))
+xgb_cv_acc_se <- sd(xgb_cv_folds$Accuracy) / sqrt(nrow(xgb_cv_folds))
+
+xgb_summary <- data.frame(
+  Model          = "XGBoost",
+  CV_Accuracy    = cv_acc_xgb,
+  CV_Accuracy_SE = xgb_cv_acc_se,
+  CV_AUC         = cv_auc_xgb,
+  CV_AUC_SE      = xgb_cv_auc_se,
+  Test_Accuracy  = as.numeric(confusionMatrix(xgb_pred, test_traditional_wide$sym_yn_d14)$overall["Accuracy"]),
+  Test_Accuracy_SE = xgb_acc_boot$se,
+  Test_AUC       = as.numeric(auc(xgb_roc)),
+  Test_AUC_SE    = sqrt(xgb_auc_var)
+)
+```
+
+
+```{r}
+varImp(xgb_model)
+```
+##mlp
+```{r}
+## MLP
+mlp_grid <- expand.grid(
+    size  = c(4, 8, 16, 32, 64),      # neurons in the hidden layer
+    decay = c(0.001, 0.01, 0.1)    # L2 weight decay (regularization)
+  )
+
+## Scale only continuous features for MLP
+cols_to_scale <- c("age_derived", "bmi_v2_derived", "weight_v2")
+
+train_traditional_wide_mlp <- train_traditional_wide
+test_traditional_wide_mlp  <- test_traditional_wide
+
+# Compute scaling parameters from training data only (avoids data leakage)
+scale_means <- sapply(cols_to_scale, function(col) mean(train_traditional_wide_mlp[[col]], na.rm = TRUE))
+scale_sds   <- sapply(cols_to_scale, function(col) sd(train_traditional_wide_mlp[[col]],   na.rm = TRUE))
+
+for (col in cols_to_scale) {
+  train_traditional_wide_mlp[[col]] <- (train_traditional_wide_mlp[[col]] - scale_means[col]) / scale_sds[col]
+  test_traditional_wide_mlp[[col]]  <- (test_traditional_wide_mlp[[col]]  - scale_means[col]) / scale_sds[col]
+}
+
+mlp_model <- train(
+  sym_yn_d14 ~ . - id,
+  data  = train_traditional_wide_mlp,
+  method= "nnet",
+  trControl = ctrl,
+  tuneGrid  = mlp_grid,
+  metric= "ROC",
+  # nnet-specific args passed via ...
+  maxit = 500,   # max iterations for convergence
+  MaxNWts   = 8000,  # max weights — increase if you have many predictors
+  trace = FALSE  # suppress nnet's per-iteration output
+    )
+```
+
+```{r}
+# cv evaluation - MLP
+best_mlp <- mlp_model$results[which.max(mlp_model$results$ROC), ]
+best_mlp[, c("size", "decay", "ROC", "Sens", "Spec")]
+
+best_pred_mlp <- mlp_model$pred[
+  mlp_model$pred$size  == mlp_model$bestTune$size &
+  mlp_model$pred$decay == mlp_model$bestTune$decay, 
+]
+
+confusionMatrix(
+  factor(best_pred_mlp$pred, levels = levels(train_traditional_wide_mlp$sym_yn_d14)),
+  factor(best_pred_mlp$obs,  levels = levels(train_traditional_wide_mlp$sym_yn_d14))
+)$overall["Accuracy"]
+```
+
+```{r}
+# test eval - mlp
+pred_classes_mlp <- predict(mlp_model, newdata = test_traditional_wide_mlp)
+confusionMatrix(pred_classes_mlp, test_traditional_wide_mlp$sym_yn_d14)
+
+## ROC/AUC
+probs_mlp <- predict(mlp_model, newdata = test_traditional_wide_mlp, type = "prob")[, 1]
+roc_obj_mlp <- roc(response = test_traditional_wide_mlp$sym_yn_d14, predictor = probs_mlp)
+plot(roc_obj_mlp)
+auc(roc_obj_mlp)
+```
+
+```{r}
+# create df for xgb cv and test results
+cv_acc_mlp <- mean(mlp_model$pred$pred == mlp_model$pred$obs)
+cv_auc_mlp <- max(mlp_model$results$ROC)
+
+mlp_prob <- predict(mlp_model, test_traditional_wide_mlp, type = "prob")[,2]
+mlp_pred <- predict(mlp_model, test_traditional_wide_mlp)
+
+test_acc_mlp <- mean(mlp_pred == test_traditional_wide_mlp$sym_yn_d14)
+test_auc_mlp <- auc(test_traditional_wide_mlp$sym_yn_d14, mlp_prob)
+
+mlp_summary <- data.frame(
+  Model = "MLP",
+  CV_Accuracy = cv_acc_mlp,
+  Test_Accuracy = test_acc_mlp,
+  CV_AUC = cv_auc_mlp,
+  Test_AUC = as.numeric(test_auc_mlp)
+)
+```
+
+```{r}
+mlp_roc      <- roc(response = test_traditional_wide_mlp$sym_yn_d14, predictor = probs_mlp)
+mlp_auc_var  <- var(mlp_roc, method = "bootstrap", boot.n = 1000, boot.stratified = TRUE)
+mlp_acc_boot <- bootstrap_accuracy(test_traditional_wide_mlp$sym_yn_d14, mlp_pred, boot.n = 1000)
+
+mlp_cv_folds <- mlp_model$resample
+mlp_cv_auc_se <- sd(mlp_cv_folds$ROC)      / sqrt(nrow(mlp_cv_folds))
+mlp_cv_acc_se <- sd(mlp_cv_folds$Accuracy) / sqrt(nrow(mlp_cv_folds))
+
+mlp_summary <- data.frame(
+  Model          = "MLP",
+  CV_Accuracy    = cv_acc_mlp,
+  CV_Accuracy_SE = mlp_cv_acc_se,
+  CV_AUC         = cv_auc_mlp,
+  CV_AUC_SE      = mlp_cv_auc_se,
+  Test_Accuracy  = as.numeric(confusionMatrix(mlp_pred, test_traditional_wide_mlp$sym_yn_d14)$overall["Accuracy"]),
+  Test_Accuracy_SE = mlp_acc_boot$se,
+  Test_AUC       = as.numeric(auc(mlp_roc)),
+  Test_AUC_SE    = sqrt(mlp_auc_var))
+```
+
+
+```{r}
+# traditional modeling and evaluation
+model_results <- evaluate_models_across_windows(processed_sets)
+```
+
+```{r}
+model_results$summary
+```
+
+# Evaluation
+
+## CV
+```{r}
+# Pull CV results from every window and model in one tidy data frame
+cv_results <- map_dfr(names(model_results$results), function(nm) {
+  window_res <- model_results$results[[nm]]
+  
+  map_dfr(c("elasticnet", "randomForest", "xgboost","mlp"), function(mod) {
+    window_res[[mod]]$model$resample %>%
+      select(ROC, Accuracy = Accuracy, Resample) %>%   # caret names: ROC, Sens, Spec, Accuracy→Acc... 
+      mutate(window = nm, model = mod)
+  })
+})
+
+cv_results <- map_dfr(names(model_results$results), function(nm) {
+  res <- model_results$results[[nm]]
+  
+  bind_rows(
+    res$elasticnet$model$resample   %>% mutate(window = nm, model = "Elastic Net"),
+    res$randomForest$model$resample %>% mutate(window = nm, model = "Random Forest"),
+    res$xgboost$model$resample      %>% mutate(window = nm, model = "XGBoost"),
+    res$mlp$model$resample      %>% mutate(window = nm, model = "MLP")
+  )
+}) %>%
+  mutate(
+    window_label = case_when(
+      window == "final_traditional_df_17"  ~ "Days 1-7",
+      window == "final_traditional_df_18"  ~ "Days 1-8",
+      window == "final_traditional_df_19"  ~ "Days 1-9",
+      window == "final_traditional_df_110" ~ "Days 1-10",
+      window == "final_traditional_df_111" ~ "Days 1-11",
+      window == "final_traditional_df_112" ~ "Days 1-12",
+      window == "final_traditional_df_113" ~ "Days 1-13"
+    ),
+    window_label = factor(window_label, levels = c(
+      "Days 1-7","Days 1-8","Days 1-9","Days 1-10",
+      "Days 1-11","Days 1-12","Days 1-13"
+    )),
+    model = factor(model, levels = c("Elastic Net", "Random Forest", "XGBoost", "MLP"))
+  )
+```
+
+```{r,fig.width=12}
+# CV Accuracy
+model_results$summary %>%
+  mutate(
+    window_label = case_when(
+      window == "final_traditional_df_17"  ~ "Days 1-7",
+      window == "final_traditional_df_18"  ~ "Days 1-8",
+      window == "final_traditional_df_19"  ~ "Days 1-9",
+      window == "final_traditional_df_110" ~ "Days 1-10",
+      window == "final_traditional_df_111" ~ "Days 1-11",
+      window == "final_traditional_df_112" ~ "Days 1-12",
+      window == "final_traditional_df_113" ~ "Days 1-13"
+    ),
+    window_label = factor(window_label, levels = c(
+      "Days 1-7","Days 1-8","Days 1-9","Days 1-10",
+      "Days 1-11","Days 1-12","Days 1-13"
+    )),
+    model = factor(model, levels = c("Elastic Net", "Random Forest", "XGBoost", "MLP"))
+  ) %>%
+  ggplot(aes(x = window_label, y = CV_Accuracy, fill = model)) +
+  geom_col(position = position_dodge(width = 0.8), width = 0.7) +
+  geom_errorbar(
+    aes(ymin = CV_Accuracy - CV_Accuracy_SE, ymax = CV_Accuracy + CV_Accuracy_SE),
+    position = position_dodge(width = 0.8),
+    width    = 0.25,
+    linewidth = 0.7
+  ) +
+  geom_text(
+    aes(y = CV_Accuracy + CV_Accuracy_SE, label = sprintf("%.3f", CV_Accuracy)),
+    position = position_dodge(width = 0.8),
+    vjust    = -0.5,
+    size     = 3.5,
+    fontface = "bold"
+  ) +
+  scale_fill_manual(values = c(
+    "Elastic Net"   = "#4E79A7",
+    "Random Forest" = "#59A14F",
+    "XGBoost"       = "#E15759",
+    "MLP" = "#FFBF00"
+  )) +
+  scale_y_continuous(
+    limits = c(0, 1.05),
+    breaks = seq(0, 1.0, by = 0.1),
+    oob    = scales::squish
+  ) +
+  labs(
+    x    = "Observation Window",
+    y    = "Cross Validation Accuracy",
+    fill = "Model"
+  ) +
+  theme_bw(base_size = 13) +
+  theme(
+    legend.position    = "top",
+    panel.grid.major.x = element_blank()
+  )
+```
+
+
+```{r,fig.width=12}
+# CV AUC
+model_results$summary %>%
+  mutate(
+    window_label = case_when(
+      window == "final_traditional_df_17"  ~ "Days 1-7",
+      window == "final_traditional_df_18"  ~ "Days 1-8",
+      window == "final_traditional_df_19"  ~ "Days 1-9",
+      window == "final_traditional_df_110" ~ "Days 1-10",
+      window == "final_traditional_df_111" ~ "Days 1-11",
+      window == "final_traditional_df_112" ~ "Days 1-12",
+      window == "final_traditional_df_113" ~ "Days 1-13"
+    ),
+    window_label = factor(window_label, levels = c(
+      "Days 1-7","Days 1-8","Days 1-9","Days 1-10",
+      "Days 1-11","Days 1-12","Days 1-13"
+    )),
+    model = factor(model, levels = c("Elastic Net", "Random Forest", "XGBoost", "MLP"))
+  ) %>%
+  ggplot(aes(x = window_label, y = CV_AUC, fill = model)) +
+  geom_col(position = position_dodge(width = 0.8), width = 0.7) +
+  geom_errorbar(
+    aes(ymin = CV_AUC - CV_AUC_SE, ymax = CV_AUC + CV_AUC_SE),
+    position = position_dodge(width = 0.8),
+    width    = 0.25,
+    linewidth = 0.7
+  ) +
+  geom_text(
+    aes(y = CV_AUC + CV_AUC_SE, label = sprintf("%.3f", CV_AUC)),
+    position = position_dodge(width = 0.8),
+    vjust    = -0.5,
+    size     = 3.5,
+    fontface = "bold"
+  ) +
+  scale_fill_manual(values = c(
+    "Elastic Net"   = "#4E79A7",
+    "Random Forest" = "#59A14F",
+    "XGBoost"       = "#E15759",
+    "MLP" = "#FFBF00"
+  )) +
+  scale_y_continuous(
+    limits = c(0, 1.05),
+    breaks = seq(0, 1.0, by = 0.1),
+    oob    = scales::squish
+  ) +
+  labs(
+    x    = "Observation Window",
+    y    = "Cross Validation AUC",
+    fill = "Model"
+  ) +
+  theme_bw(base_size = 13) +
+  theme(
+    legend.position    = "top",
+    panel.grid.major.x = element_blank()
+  )
+```
+
+
+##Test
+```{r,fig.width=12,fig.height=10}
+# hard-coded model results - baseline
+model_theme <- theme_bw(base_size = 14) +
+  theme(
+    panel.grid.major.x = element_blank(),
+    panel.grid.minor = element_blank(),
+    axis.title.x = element_blank(),
+    axis.title.y = element_text(size = 14),
+    axis.text = element_text(size = 14),
+    legend.title = element_blank(),
+    legend.position = "none",
+    plot.title = element_text(face = "bold", hjust = 0.5)
+  )
+
+model_results_baseline <- rbind(
+  enet_summary,
+  rf_summary,
+  xgb_summary
+)
+
+acc_long <- model_results_baseline %>%
+  pivot_longer(
+    cols = c(CV_Accuracy, Test_Accuracy),
+    names_to = "Type",
+    values_to = "Accuracy"
+  ) %>%
+  mutate(
+    SE = ifelse(Type == "CV_Accuracy", CV_Accuracy_SE, Test_Accuracy_SE)
+  )
+
+auc_long <- model_results_baseline %>%
+  pivot_longer(
+    cols = c(CV_AUC, Test_AUC),
+    names_to = "Type",
+    values_to = "AUC"
+  ) %>%
+  mutate(
+    SE = ifelse(Type == "CV_AUC", CV_AUC_SE, Test_AUC_SE)
+  )
+
+fill_scale_auc <- scale_fill_manual(
+  values = c("CV_AUC" = "#4E79A7", "Test_AUC" = "#F28E2B")
+)
+
+fill_scale_acc <- scale_fill_manual(
+  values = c("CV_Accuracy" = "#4E79A7", "Test_Accuracy" = "#F28E2B")
+)
+
+y_scale <- scale_y_continuous(
+  limits = c(0, 1.05),
+  breaks = seq(0, 1.0, by = 0.1),
+  oob    = scales::squish
+)
+
+dodge <- position_dodge(width = 0.7)
+
+p_cv_auc <- auc_long %>%
+  filter(Type == "CV_AUC") %>%
+  ggplot(aes(x = Model, y = AUC, fill = Type)) +
+  geom_bar(stat = "identity", position = dodge, width = 0.6) +
+  geom_errorbar(
+    aes(ymin = AUC - SE, ymax = AUC + SE),
+    position = dodge, width = 0.25, linewidth = 0.7
+  ) +
+  geom_text(
+    aes(y = AUC + SE, label = sprintf("%.3f", AUC)),
+    position = dodge, vjust = -0.5, size = 5.5, fontface = "bold"
+  ) +
+  fill_scale_auc + y_scale +
+  labs(y = "AUC", title = "Cross-Validation AUC") +
+  model_theme
+
+p_test_auc <- auc_long %>%
+  filter(Type == "Test_AUC") %>%
+  ggplot(aes(x = Model, y = AUC, fill = Type)) +
+  geom_bar(stat = "identity", position = dodge, width = 0.6) +
+  geom_errorbar(
+    aes(ymin = AUC - SE, ymax = AUC + SE),
+    position = dodge, width = 0.25, linewidth = 0.7
+  ) +
+  geom_text(
+    aes(y = AUC + SE, label = sprintf("%.3f", AUC)),
+    position = dodge, vjust = -0.5, size = 5.5, fontface = "bold"
+  ) +
+  fill_scale_auc + y_scale +
+  labs(y = "AUC", title = "Test AUC") +
+  model_theme
+
+p_cv_acc <- acc_long %>%
+  filter(Type == "CV_Accuracy") %>%
+  ggplot(aes(x = Model, y = Accuracy, fill = Type)) +
+  geom_bar(stat = "identity", position = dodge, width = 0.6) +
+  geom_errorbar(
+    aes(ymin = Accuracy - SE, ymax = Accuracy + SE),
+    position = dodge, width = 0.25, linewidth = 0.7
+  ) +
+  geom_text(
+    aes(y = Accuracy + SE, label = sprintf("%.3f", Accuracy)),
+    position = dodge, vjust = -0.5, size = 5.5, fontface = "bold"
+  ) +
+  fill_scale_acc + y_scale +
+  labs(y = "Accuracy", title = "Cross-Validation Accuracy") +
+  model_theme
+
+p_test_acc <- acc_long %>%
+  filter(Type == "Test_Accuracy") %>%
+  ggplot(aes(x = Model, y = Accuracy, fill = Type)) +
+  geom_bar(stat = "identity", position = dodge, width = 0.6) +
+  geom_errorbar(
+    aes(ymin = Accuracy - SE, ymax = Accuracy + SE),
+    position = dodge, width = 0.25, linewidth = 0.7
+  ) +
+  geom_text(
+    aes(y = Accuracy + SE, label = sprintf("%.3f", Accuracy)),
+    position = dodge, vjust = -0.5, size = 5.5, fontface = "bold"
+  ) +
+  fill_scale_acc + y_scale +
+  labs(y = "Accuracy", title = "Test Accuracy") +
+  model_theme
+
+# Shared legend extracted from dummy plot
+legend_plot <- ggplot(
+  data.frame(x = c("A", "B"), Type = c("Cross-Validation", "Test")),
+  aes(x = x, y = 1, fill = Type)
+) +
+  geom_bar(stat = "identity") +
+  scale_fill_manual(
+    values = c("Cross-Validation" = "#4E79A7", "Test" = "#F28E2B")
+  ) +
+  theme(
+    legend.position = "bottom",
+    legend.title = element_blank(),
+    legend.text = element_text(size = 12)
+  )
+
+shared_legend <- cowplot::get_legend(legend_plot)
+
+final_plot <- (p_cv_auc | p_test_auc) / (p_cv_acc | p_test_acc) /
+  cowplot::plot_grid(shared_legend) +
+  plot_layout(heights = c(1, 1, 0.1))
+
+ggsave(filename = "figures/method1_results_baseline.png",plot = final_plot,width= 12,height = 10,dpi= 300,units= "in")
+```
+
+```{r,fig.width=12}
+# test AUC
+model_results$summary %>%
+  mutate(
+    window_label = case_when(
+      window == "final_traditional_df_17"  ~ "Days 1-7",
+      window == "final_traditional_df_18"  ~ "Days 1-8",
+      window == "final_traditional_df_19"  ~ "Days 1-9",
+      window == "final_traditional_df_110" ~ "Days 1-10",
+      window == "final_traditional_df_111" ~ "Days 1-11",
+      window == "final_traditional_df_112" ~ "Days 1-12",
+      window == "final_traditional_df_113" ~ "Days 1-13"
+    ),
+    window_label = factor(window_label, levels = c(
+      "Days 1-7","Days 1-8","Days 1-9","Days 1-10",
+      "Days 1-11","Days 1-12","Days 1-13"
+    )),
+    model = factor(model, levels = c("Elastic Net", "Random Forest", "XGBoost","MLP"))
+  ) %>%
+  ggplot(aes(x = window_label, y = AUC, fill = model)) +
+  geom_col(position = position_dodge(width = 0.8), width = 0.7) +
+  geom_errorbar(
+    aes(ymin = AUC - AUC_SE, ymax = AUC + AUC_SE),
+    position = position_dodge(width = 0.8),
+    width = 0.25,
+    linewidth = 0.7
+  ) +
+  geom_text(
+    aes(y = AUC + AUC_SE, label = sprintf("%.3f", AUC)),
+    position = position_dodge(width = 0.8),
+    vjust = -0.5,
+    size = 3.5,
+    fontface = "bold"
+  ) +
+  scale_fill_manual(values = c(
+    "Elastic Net"  = "#4E79A7",
+    "Random Forest" = "#59A14F",
+    "XGBoost"      = "#E15759",
+    "MLP" = "#FFBF00"
+  )) +
+  scale_y_continuous(
+    limits = c(0, 1.00),
+    breaks = seq(0, 1.0, by = 0.1),
+    oob    = scales::squish
+  ) +
+  labs(
+    x    = "Observation Window",
+    y    = "Accuracy",
+    fill = "Model"
+  ) +
+  theme_bw(base_size = 13) +
+  theme(
+    legend.position    = "top",
+    panel.grid.major.x = element_blank()
+  )
+```
+
+
+```{r,fig.width=12}
+# test Accuracy
+model_results$summary %>%
+  mutate(
+    window_label = case_when(
+      window == "final_traditional_df_17"  ~ "Days 1-7",
+      window == "final_traditional_df_18"  ~ "Days 1-8",
+      window == "final_traditional_df_19"  ~ "Days 1-9",
+      window == "final_traditional_df_110" ~ "Days 1-10",
+      window == "final_traditional_df_111" ~ "Days 1-11",
+      window == "final_traditional_df_112" ~ "Days 1-12",
+      window == "final_traditional_df_113" ~ "Days 1-13"
+    ),
+    window_label = factor(window_label, levels = c(
+      "Days 1-7","Days 1-8","Days 1-9","Days 1-10",
+      "Days 1-11","Days 1-12","Days 1-13"
+    )),
+    model = factor(model, levels = c("Elastic Net", "Random Forest", "XGBoost","MLP"))
+  ) %>%
+  ggplot(aes(x = window_label, y = AUC, fill = model)) +
+  geom_col(position = position_dodge(width = 0.8), width = 0.7) +
+  geom_errorbar(
+    aes(ymin = AUC - AUC_SE, ymax = AUC + AUC_SE),
+    position = position_dodge(width = 0.8),
+    width = 0.25,
+    linewidth = 0.6
+  ) +
+  geom_text(
+    aes(y = AUC + AUC_SE, label = sprintf("%.3f", AUC)),
+    position = position_dodge(width = 0.8),
+    vjust = -0.5,
+    size = 3.5,
+    fontface = "bold"
+  ) +
+  scale_fill_manual(values = c(
+    "Elastic Net"      = "#4E79A7",
+    "Random Forest" = "#59A14F",
+    "XGBoost"       = "#E15759",
+    "MLP" = "#FFBF00"
+  )) +
+  scale_y_continuous(
+    limits = c(0, 1.00),
+    breaks = seq(0, 1.0, by = 0.1),
+    oob    = scales::squish
+  ) +
+  labs(
+    x     = "Observation Window",
+    y     = "AUC",
+    fill  = "Model"
+  ) +
+  theme_bw(base_size = 13) +
+  theme(
+    legend.position = "top",
+    panel.grid.major.x = element_blank()
+  )
+```
+
+```{r,fig.width=19,fig.height=12}
+# ── 1. Prep data ──────────────────────────────────────────────────────────────
+plot_data <- model_results$summary %>% filter(model != "MLP") %>% 
+  mutate(
+    window_label = case_when(
+      window == "final_traditional_df_17"  ~ "Days 1-7",
+      window == "final_traditional_df_18"  ~ "Days 1-8",
+      window == "final_traditional_df_19"  ~ "Days 1-9",
+      window == "final_traditional_df_110" ~ "Days 1-10",
+      window == "final_traditional_df_111" ~ "Days 1-11",
+      window == "final_traditional_df_112" ~ "Days 1-12",
+      window == "final_traditional_df_113" ~ "Days 1-13"
+    ),
+    window_label = factor(window_label, levels = c(
+      "Days 1-7","Days 1-8","Days 1-9","Days 1-10",
+      "Days 1-11","Days 1-12","Days 1-13"
+    )),
+    model = factor(model, levels = c("Elastic Net", "Random Forest", "XGBoost", "MLP")))
+
+model_colors <- c(
+  "Elastic Net"   = "#4E79A7",
+  "Random Forest" = "#59A14F",
+  "XGBoost"       = "#E15759",
+  "MLP" = "#FFBF00"
+)
+
+# ── 2. Factory function ───────────────────────────────────────────────────────
+make_bar_plot <- function(data, metric_col, se_col, y_label, plot_title) {
+  data %>%
+    ggplot(aes(x = window_label, y = .data[[metric_col]], fill = model)) +
+    geom_col(position = position_dodge(width = 0.8), width = 0.7) +
+    geom_errorbar(
+      aes(
+        ymin = .data[[metric_col]] - .data[[se_col]],
+        ymax = .data[[metric_col]] + .data[[se_col]]
+      ),
+      position = position_dodge(width = 0.8),
+      width     = 0.25,
+      linewidth = 0.6
+    ) +
+    geom_text(
+      aes(
+        y     = .data[[metric_col]] + .data[[se_col]],
+        label = sprintf("%.3f", .data[[metric_col]])
+      ),
+      position = position_dodge(width = 0.8),
+      vjust    = -0.5,
+      size     = 3.0,
+      fontface = "bold"
+    ) +
+    scale_fill_manual(values = model_colors, name = "Model") +
+    scale_y_continuous(
+      limits = c(0, 1.0),
+      breaks = seq(0, 1.0, by = 0.1),
+      oob    = scales::squish
+    ) +
+    labs(
+      title = plot_title,
+      x     = "Observation Window",
+      y     = y_label
+    ) +
+    theme_bw(base_size = 13) +
+    theme(
+      plot.title         = element_text(size = 15, face = "bold", hjust = 0.5),
+      legend.position    = "bottom",
+      legend.title       = element_text(size = 15),
+      legend.text        = element_text(size = 14),
+      panel.grid.major.x = element_blank(),
+      axis.text.x        = element_text(size = 14),
+      axis.text.y        = element_text(size = 14),
+      axis.title         = element_text(size = 15)
+    )
+}
+
+# ── 3. Build 4 plots ──────────────────────────────────────────────────────────
+p_cv_auc  <- make_bar_plot(plot_data, "CV_AUC",      "CV_AUC_SE",      "CV AUC",      "CV AUC")
+p_test_auc <- make_bar_plot(plot_data, "AUC",         "AUC_SE",         "Test AUC",    "Test AUC")
+p_cv_acc  <- make_bar_plot(plot_data, "CV_Accuracy",  "CV_Accuracy_SE", "CV Accuracy", "CV Accuracy")
+p_test_acc <- make_bar_plot(plot_data, "Accuracy",    "Accuracy_SE",    "Test Accuracy","Test Accuracy")
+
+# ── 4. Assemble 2x2 panel ─────────────────────────────────────────────────────
+panel <- (p_cv_auc | p_test_auc) / (p_cv_acc | p_test_acc) +
+  plot_layout(guides = "collect") +
+  plot_annotation(
+    title    = "Model Performance: Cross-Validation vs. Test Results",
+    subtitle = "Rows: Metric  |  Columns: CV (left) · Test (right)  |  Error bars: ± SE",
+    theme    = theme(
+      plot.title    = element_text(size = 13, face = "bold", hjust = 0.5),
+      plot.subtitle = element_text(size = 10, hjust = 0.5, color = "gray40")
+    )
+  ) &
+  theme(legend.position = "bottom")
+
+# ── 5. Display / save ─────────────────────────────────────────────────────────
+print(panel)
+
+ggsave(
+  filename = "figures/method2_performance_panel.png",
+  plot     = panel,
+  width    = 19,
+  height   = 12,
+  dpi      = 300,
+  bg       = "white"
+)
+
+```
+

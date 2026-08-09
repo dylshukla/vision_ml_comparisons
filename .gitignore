@@ -1,0 +1,16 @@
+
+# R/Rstudio
+.Rhistory
+.RData
+.Rproj.user
+thesis.Rproj
+
+# Private data
+data/
+
+# Private docs
+documents/
+
+# Private archive
+archive/
+.DS_Store
