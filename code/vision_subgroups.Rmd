@@ -5,9 +5,11 @@ date: "2026-01-14"
 output: html_document
 ---
 
+# Approach 3
+
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
-knitr::opts_knit$set(root.dir = "/Users/dylan/thesis")
+knitr::opts_knit$set(root.dir = "..")
 ```
 
 # Setting Up
@@ -22,9 +24,14 @@ library(caret)
 library(keras3)
 library(naniar)
 library(e1071)
-library(xgboost) # installed older version, repos = "https://p3m.dev/cran/2025-12-01"
+library(xgboost) # version 1.7.11.1
 library(pROC)
 library(patchwork)
+
+# xgboost 1.7.11.1
+if (packageVersion("xgboost") != "1.7.11.1") {
+  install.packages("xgboost", version = "1.7.11.1")
+  library(xgboost) }
 ```
 
 ```{r}
