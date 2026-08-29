@@ -23,20 +23,20 @@ Our primary objective is to develop and compare predictive models for Day 14 sym
 ### Approach 1
 * method1_results_baseline.png: Four-panel comparison of cross-validation and test set AUC and accuracy for Elastic Net, Random Forest, and XGBoost using only baseline and Day 1 features. Includes error bars representing standard error across model performance metrics.
 ### Approach 2: Classical ML and Deep Learning
-*method2_performance_panel.png: Comprehensive four-panel display of cross-validation and test set AUC and accuracy across observation windows (Days 1-7 through Days 1-13) for Elastic Net, Random Forest, and XGBoost. Shows performance trajectories as additional longitudinal data is incorporated.
-*method2_lstm_panel.png: Four-panel panel comparing cross-validation and test set AUC and accuracy for LSTM models across observation windows. Demonstrates performance of sequential deep learning approach alongside standard metrics.
-*method2_mlp_lstm_panel.png: Four-panel comparison of MLP and LSTM models across observation windows showing both cross-validation and test set performance for AUC and accuracy metrics.
+* method2_performance_panel.png: Comprehensive four-panel display of cross-validation and test set AUC and accuracy across observation windows (Days 1-7 through Days 1-13) for Elastic Net, Random Forest, and XGBoost. Shows performance trajectories as additional longitudinal data is incorporated.
+* method2_lstm_panel.png: Four-panel panel comparing cross-validation and test set AUC and accuracy for LSTM models across observation windows. Demonstrates performance of sequential deep learning approach alongside standard metrics.
+* method2_mlp_lstm_panel.png: Four-panel comparison of MLP and LSTM models across observation windows showing both cross-validation and test set performance for AUC and accuracy metrics.
 ### Approach 3: Symptom Subgroup Analyses
-*method3_flu_panel.png: Cross-validation and test set AUC and accuracy across observation windows for the flu-like symptom subgroup. Four-panel layout with Elastic Net, Random Forest, XGBoost, and MLP performance.
-*method3_nvd_panel.png: Cross-validation and test set AUC and accuracy across observation windows for the nausea/vomiting/diarrhea symptom subgroup. Four-panel layout with all classical and neural network models.
-*method3_heent_panel.png: Cross-validation and test set AUC and accuracy across observation windows for the head/ears/eyes/nose/throat symptom subgroup. Four-panel layout comparing all modeling approaches.
-*method3_mental_panel.png: Cross-validation and test set AUC and accuracy across observation windows for the mental-related symptom subgroup. Four-panel layout with model performance metrics.
-*method3_other_panel.png: Cross-validation and test set AUC and accuracy across observation windows for the "other" symptom subgroup (tachycardia, chest pain, rash, tingling). Four-panel layout comparing model performance.
-*model_subgroup_auc_panel.png: 5x2 panel displaying cross-validation and test set AUC for all models across each symptom subgroup and observation window. Comparison of AUC within and across subgroups.
-*model_subgroup_accuracy_panel.png: 5x2 panel displaying cross-validation and test set accuracy for all models across each symptom subgroup and observation window.
-*method3_subgroup_auc_panel.png: Panel display of AUC performance across all five symptom subgroups with cross-validation and test set metrics.
-*method3_subgroup_accuracy_panel.png: Panel display of accuracy performance across all five symptom subgroups with cross-validation and test set metrics.
-*cv_auc_heatmap_panel.png: Heatmap visualization of cross-validation AUC for Elastic Net, Random Forest, and XGBoost across all symptom subgroups and observation windows.
+* method3_flu_panel.png: Cross-validation and test set AUC and accuracy across observation windows for the flu-like symptom subgroup. Four-panel layout with Elastic Net, Random Forest, XGBoost, and MLP performance.
+* method3_nvd_panel.png: Cross-validation and test set AUC and accuracy across observation windows for the nausea/vomiting/diarrhea symptom subgroup. Four-panel layout with all classical and neural network models.
+* method3_heent_panel.png: Cross-validation and test set AUC and accuracy across observation windows for the head/ears/eyes/nose/throat symptom subgroup. Four-panel layout comparing all modeling approaches.
+* method3_mental_panel.png: Cross-validation and test set AUC and accuracy across observation windows for the mental-related symptom subgroup. Four-panel layout with model performance metrics.
+* method3_other_panel.png: Cross-validation and test set AUC and accuracy across observation windows for the "other" symptom subgroup (tachycardia, chest pain, rash, tingling). Four-panel layout comparing model performance.
+* model_subgroup_auc_panel.png: 5x2 panel displaying cross-validation and test set AUC for all models across each symptom subgroup and observation window. Comparison of AUC within and across subgroups.
+* model_subgroup_accuracy_panel.png: 5x2 panel displaying cross-validation and test set accuracy for all models across each symptom subgroup and observation window.
+* method3_subgroup_auc_panel.png: Panel display of AUC performance across all five symptom subgroups with cross-validation and test set metrics.
+* method3_subgroup_accuracy_panel.png: Panel display of accuracy performance across all five symptom subgroups with cross-validation and test set metrics.
+* cv_auc_heatmap_panel.png: Heatmap visualization of cross-validation AUC for Elastic Net, Random Forest, and XGBoost across all symptom subgroups and observation windows.
 
 # Package and Software Requirements
 
