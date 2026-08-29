@@ -19,14 +19,14 @@ Our primary objective is to develop and compare predictive models for Day 14 sym
 * vision_wide.R: Preprocessing and modeling functions for longitudinal data transformation. Includes but is not limited to functions for preparing datasets from baseline and diary questionnaires, building datasets across observation windows, constructing LSTM tensors, training and evaluating models, and cross-validation for performance evaluation
 * vision_subgroups.R: Helper functions for symptom subgroup construction
 
-# Figures
-## Approach 1
+## figures
+### Approach 1
 * method1_results_baseline.png: Four-panel comparison of cross-validation and test set AUC and accuracy for Elastic Net, Random Forest, and XGBoost using only baseline and Day 1 features. Includes error bars representing standard error across model performance metrics.
-## Approach 2: Classical ML and Deep Learning
+### Approach 2: Classical ML and Deep Learning
 *method2_performance_panel.png: Comprehensive four-panel display of cross-validation and test set AUC and accuracy across observation windows (Days 1-7 through Days 1-13) for Elastic Net, Random Forest, and XGBoost. Shows performance trajectories as additional longitudinal data is incorporated.
 *method2_lstm_panel.png: Four-panel panel comparing cross-validation and test set AUC and accuracy for LSTM models across observation windows. Demonstrates performance of sequential deep learning approach alongside standard metrics.
 *method2_mlp_lstm_panel.png: Four-panel comparison of MLP and LSTM models across observation windows showing both cross-validation and test set performance for AUC and accuracy metrics.
-## Approach 3: Symptom Subgroup Analyses
+### Approach 3: Symptom Subgroup Analyses
 *method3_flu_panel.png: Cross-validation and test set AUC and accuracy across observation windows for the flu-like symptom subgroup. Four-panel layout with Elastic Net, Random Forest, XGBoost, and MLP performance.
 *method3_nvd_panel.png: Cross-validation and test set AUC and accuracy across observation windows for the nausea/vomiting/diarrhea symptom subgroup. Four-panel layout with all classical and neural network models.
 *method3_heent_panel.png: Cross-validation and test set AUC and accuracy across observation windows for the head/ears/eyes/nose/throat symptom subgroup. Four-panel layout comparing all modeling approaches.
