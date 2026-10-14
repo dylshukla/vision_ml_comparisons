@@ -1,0 +1,58 @@
+"variable","class","reason","drop","analysis"
+"id","PID","replaced by random ID",FALSE,TRUE
+"redcap_event_name","KEEP","",FALSE,TRUE
+"der_consent_timestamp","DATE","date per data dictionary",TRUE,FALSE
+"e_consent_main_arm_1_timestamp","DATE","date per data dictionary",TRUE,FALSE
+"arm1_dt","DATE","date per data dictionary",TRUE,FALSE
+"arm1_consent_dttm","DATE","date per data dictionary",TRUE,FALSE
+"der_acute_timestamp","DATE","date per data dictionary",TRUE,FALSE
+"acute_symptom_battery_timestamp","DATE","date per data dictionary",TRUE,FALSE
+"acute_sx_dttm","DATE","date per data dictionary",TRUE,FALSE
+"covid_symp1_v2","DATE","date per data dictionary",TRUE,FALSE
+"days_since_symptom_onset","KEEP","",FALSE,FALSE
+"der_strict_days_since_sx_onset","KEEP","",FALSE,FALSE
+"der_overlap_days_since_sx_onset","KEEP","",FALSE,FALSE
+"der_overlap_flag","KEEP","",FALSE,TRUE
+"der_strict_flag","KEEP","",FALSE,FALSE
+"der_overlap_day","KEEP","",FALSE,FALSE
+"der_strict_day","KEEP","",FALSE,FALSE
+"household_wk4","KEEP","",FALSE,FALSE
+"sym_yn","KEEP","",FALSE,TRUE
+"flu_acute_yn","KEEP","",FALSE,TRUE
+"nvd_acute_yn","KEEP","",FALSE,TRUE
+"heent_acute_yn","KEEP","",FALSE,TRUE
+"mental_acute_yn","KEEP","",FALSE,TRUE
+"other_acute_yn","KEEP","",FALSE,TRUE
+"additional_acute_yn","KEEP","",FALSE,FALSE
+"additional_acute","DATE_DETECTED","text values look like dates",TRUE,FALSE
+"fever","KEEP","",FALSE,TRUE
+"sob_rest","KEEP","",FALSE,TRUE
+"sob_activity","KEEP","",FALSE,TRUE
+"cough","KEEP","",FALSE,TRUE
+"chills","KEEP","",FALSE,TRUE
+"headache","KEEP","",FALSE,TRUE
+"sore_throat","KEEP","",FALSE,TRUE
+"pain","KEEP","",FALSE,TRUE
+"weakness","KEEP","",FALSE,TRUE
+"joint","KEEP","",FALSE,TRUE
+"fatigue","KEEP","",FALSE,TRUE
+"nausea","KEEP","",FALSE,TRUE
+"vomit","KEEP","",FALSE,TRUE
+"diarrhea","KEEP","",FALSE,TRUE
+"runny_nose","KEEP","",FALSE,TRUE
+"taste_none","KEEP","",FALSE,TRUE
+"smell_none","KEEP","",FALSE,TRUE
+"ringing","KEEP","",FALSE,TRUE
+"vision","KEEP","",FALSE,TRUE
+"concentration","KEEP","",FALSE,TRUE
+"memory","KEEP","",FALSE,TRUE
+"dizzy","KEEP","",FALSE,TRUE
+"tachycardia","KEEP","",FALSE,TRUE
+"chest_pain","KEEP","",FALSE,TRUE
+"rash","KEEP","",FALSE,TRUE
+"tingling","KEEP","",FALSE,TRUE
+"symptoms_cur","KEEP","",FALSE,FALSE
+"health_cur","KEEP","",FALSE,TRUE
+"pre_health","KEEP","",FALSE,TRUE
+"school_work","KEEP","",FALSE,FALSE
+"acute_symptom_battery_complete","KEEP","",FALSE,FALSE

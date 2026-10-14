@@ -1,0 +1,118 @@
+WARNING: ignoring environment value of R_HOME
+VISION_ROOT: /home/groups/projects/cfar_intern/dylan_shukla/VISION 
+== Reading de-identified files ==
+baseline: 3300 rows x 171 cols | acute: 41343 rows x 48 cols
+
+== 1. Analysis variables present ==
+[PASS] baseline analysis variables present 
+[PASS] acute analysis variables present 
+
+== 2. New IDs ==
+[PASS] id is numeric in both files
+[PASS] no missing id
+[PASS] ids are exactly 1..3301 across both files
+[PASS] one baseline row per id
+[PASS] no original_id column in the de-identified files
+       participants: 3301 total, 3300 in baseline, 3294 in acute, 3293 in both
+
+== 3. No dates ==
+[PASS] no date-like column names in baseline 
+[PASS] no date-like column names in acute 
+[PASS] no date-like values in baseline text columns 
+[PASS] no date-like values in acute text columns 
+[PASS] redcap_event_name holds raw event codes (e.g. baseline_day_1_arm_1), not labels
+
+== 3b. ZIP and baseline free text removed ==
+[PASS] zipcode_derived and the 12 free-text fields are absent from baseline 
+
+== 4. Comparison with the previous CSVs ==
+[PASS] baseline rows: old 3300, new 3300
+[PASS] acute rows: old 41343, new 41343
+[PASS] same number of der_overlap_flag == 1 rows
+[PASS] same number of participants in both files
+[PASS] baseline: age_derived distribution unchanged
+[PASS] baseline: bmi_v2_derived distribution unchanged
+[PASS] baseline: weight_v2 distribution unchanged
+[PASS] baseline: comorbidity_derived distribution unchanged
+[PASS] baseline: race_ethn_derived distribution unchanged
+[PASS] baseline: vax_yn distribution unchanged
+[PASS] baseline: covid_care distribution unchanged
+[PASS] baseline: covid_symp_v2 distribution unchanged
+[PASS] baseline: current_smoke_vape_derived distribution unchanged
+[PASS] baseline: former_smoke_vape_derived distribution unchanged
+[PASS] baseline: hosp distribution unchanged
+[PASS] baseline: inc_answers distribution unchanged
+[PASS] baseline: prior_infection_sim_derived distribution unchanged
+[PASS] baseline: urban_rural_derived distribution unchanged
+[PASS] baseline: vax_number distribution unchanged
+[PASS] baseline: vaxcat_sim_derived distribution unchanged
+[PASS] baseline: covid_symp2_v2___1 distribution unchanged
+[PASS] baseline: covid_symp2_v2___2 distribution unchanged
+[PASS] baseline: covid_symp2_v2___3 distribution unchanged
+[PASS] baseline: covid_symp2_v2___4 distribution unchanged
+[PASS] baseline: covid_symp2_v2___5 distribution unchanged
+[PASS] baseline: covid_symp2_v2___6 distribution unchanged
+[PASS] baseline: covid_symp2_v2___7 distribution unchanged
+[PASS] baseline: covid_symp2_v2___8 distribution unchanged
+[PASS] baseline: covid_symp2_v2___9 distribution unchanged
+[PASS] baseline: covid_symp2_v2___10 distribution unchanged
+[PASS] baseline: covid_symp2_v2___11 distribution unchanged
+[PASS] baseline: covid_symp2_v2___12 distribution unchanged
+[PASS] baseline: covid_symp2_v2___13 distribution unchanged
+[PASS] baseline: covid_symp2_v2___14 distribution unchanged
+[PASS] baseline: covid_symp2_v2___15 distribution unchanged
+[PASS] baseline: prevention_yn distribution unchanged
+[PASS] baseline: sex_birth distribution unchanged
+[PASS] baseline: household_numb distribution unchanged
+[PASS] baseline: treat_yn distribution unchanged
+[PASS] baseline: days_since_symptom_onset distribution unchanged
+[PASS] acute: redcap_event_name distribution unchanged
+[PASS] acute: der_overlap_flag distribution unchanged
+[PASS] acute: sym_yn distribution unchanged
+[PASS] acute: health_cur distribution unchanged
+[PASS] acute: pre_health distribution unchanged
+[PASS] acute: flu_acute_yn distribution unchanged
+[PASS] acute: nvd_acute_yn distribution unchanged
+[PASS] acute: heent_acute_yn distribution unchanged
+[PASS] acute: mental_acute_yn distribution unchanged
+[PASS] acute: other_acute_yn distribution unchanged
+[PASS] acute: fever distribution unchanged
+[PASS] acute: sob_rest distribution unchanged
+[PASS] acute: sob_activity distribution unchanged
+[PASS] acute: cough distribution unchanged
+[PASS] acute: chills distribution unchanged
+[PASS] acute: headache distribution unchanged
+[PASS] acute: sore_throat distribution unchanged
+[PASS] acute: pain distribution unchanged
+[PASS] acute: weakness distribution unchanged
+[PASS] acute: joint distribution unchanged
+[PASS] acute: fatigue distribution unchanged
+[PASS] acute: nausea distribution unchanged
+[PASS] acute: vomit distribution unchanged
+[PASS] acute: diarrhea distribution unchanged
+[PASS] acute: runny_nose distribution unchanged
+[PASS] acute: taste_none distribution unchanged
+[PASS] acute: smell_none distribution unchanged
+[PASS] acute: ringing distribution unchanged
+[PASS] acute: vision distribution unchanged
+[PASS] acute: concentration distribution unchanged
+[PASS] acute: memory distribution unchanged
+[PASS] acute: dizzy distribution unchanged
+[PASS] acute: tachycardia distribution unchanged
+[PASS] acute: chest_pain distribution unchanged
+[PASS] acute: rash distribution unchanged
+[PASS] acute: tingling distribution unchanged
+[PASS] every baseline participant row is preserved
+[PASS] every participant's acute trajectory is preserved
+[PASS] baseline <-> acute linkage is preserved under the new IDs
+
+== 5. Crosswalk ==
+[PASS] crosswalk has original_id and new_id columns
+[PASS] crosswalk has no missing values
+[PASS] crosswalk is one-to-one
+[PASS] crosswalk new_id covers exactly the IDs in the de-identified files
+[PASS] crosswalk in_baseline / in_acute flags match the files
+[PASS] crosswalk maps every original baseline row to the right new ID
+[PASS] crosswalk maps every original acute trajectory to the right new ID
+
+== RESULT: ALL CHECKS PASSED ==

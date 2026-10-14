@@ -1,0 +1,43 @@
+WARNING: ignoring environment value of R_HOME
+R 4.6.1 | haven 2.5.5 | readxl 1.5.0 
+VISION_ROOT: /home/groups/projects/cfar_intern/dylan_shukla/VISION 
+
+Reading SAS datasets...
+  base_dat: 3300 rows x 242 cols | acute: 41343 rows x 57 cols
+
+base_dat: variables by class (TRUE = dropped)
+               
+                FALSE TRUE
+  DATE              0   54
+  DATE_DETECTED     0    2
+  FREETEXT          0   11
+  GEO               0    1
+  KEEP            170    0
+  PID               1    0
+  UNDOC             0    3
+
+acute: variables by class (TRUE = dropped)
+               
+                FALSE TRUE
+  DATE              0    8
+  DATE_DETECTED     0    1
+  KEEP             47    0
+  PID               1    0
+
+base_dat: detected / undocumented variables
+                         variable         class                      reason
+                         rownames         UNDOC      not in data dictionary
+ covid19_vaccine_baseline_complet         UNDOC      not in data dictionary
+ covid19_vaccine_baseline_timesta DATE_DETECTED text values look like dates
+              smoking_cat_derived         UNDOC      not in data dictionary
+               vax_type_all_other DATE_DETECTED text values look like dates
+
+acute: detected / undocumented variables
+         variable         class                      reason
+ additional_acute DATE_DETECTED text values look like dates
+
+Done. 3301 participants given new IDs 1..3301 (seed 6174).
+  base_dat_deidentified.csv: 3300 rows x 171 cols
+  final_acute_dataset_deliverable_deidentified.csv: 41343 rows x 48 cols
+  De-identified files written to /home/groups/projects/cfar_intern/dylan_shukla/VISION/data/deidentified 
+  Crosswalk (3301 rows) at /home/groups/projects/cfar_intern/dylan_shukla/VISION/crosswalk/vision_id_crosswalk.csv  <- keep on the cluster; never copy it with the de-identified files
