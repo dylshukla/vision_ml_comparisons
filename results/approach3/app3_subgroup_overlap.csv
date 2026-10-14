@@ -1,0 +1,11 @@
+"set","subgroup","Flu","NVD","HEENT","Mental","Other"
+"day-1 membership","Flu",2748,746,2432,860,393
+"day-1 membership","NVD",746,778,697,337,195
+"day-1 membership","HEENT",2432,697,2653,834,374
+"day-1 membership","Mental",860,337,834,904,224
+"day-1 membership","Other",393,195,374,224,417
+"Days 1-7 analysis set","Flu",1659,416,1460,495,216
+"Days 1-7 analysis set","NVD",416,437,387,180,103
+"Days 1-7 analysis set","HEENT",1460,387,1590,478,208
+"Days 1-7 analysis set","Mental",495,180,478,521,113
+"Days 1-7 analysis set","Other",216,103,208,113,228

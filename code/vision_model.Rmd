@@ -7,12 +7,13 @@ output: html_document
 
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
-knitr::opts_knit$set(root.dir = "..")
+knitr::opts_knit$set(root.dir = here::here())
 ```
 
 # Setting Up
 
 ```{r, include=F}
+library(here)
 library(tidyverse)
 library(dplyr)
 library(knitr)
@@ -38,10 +39,17 @@ if (packageVersion("xgboost") != "1.7.11.1") {
 ```
 
 ```{r}
-source("code/vision_wide.R")
+source(here("code", "vision_wide.R"))
 
-baseline_df <- read.csv("data/base_dat.csv", header = T,row.names = 1)
-acute_df <- read.csv("data/final_acute_dataset_deliverable.csv",header = T)
+# All figures are written to <project root>/figures (a sibling of code/ and data/).
+# Paths are built with here() rather than bare "figures/..." strings, so they do
+# not depend on the working directory, and the folder is created if it is missing
+# (ggsave() does not create directories, and fails if figures/ is absent).
+fig_dir <- here("figures")
+dir.create(fig_dir, showWarnings = FALSE, recursive = TRUE)
+
+baseline_df <- read.csv("data/base_dat_deidentified.csv", header = T)
+acute_df <- read.csv("data/final_acute_dataset_deliverable_deidentified.csv",header = T)
 ```
 
 ```{r}
@@ -60,7 +68,7 @@ acute_features_2 <- acute_df %>% dplyr::select(
   )
 
 baseline_features_2 <- baseline_df %>% dplyr::select(
-  id,age_derived,bmi_v2_derived,weight_v2,comorbidity_derived,race_ethn_derived,vax_yn,covid_care,covid_symp_v2,current_smoke_vape_derived,former_smoke_vape_derived,hosp,inc_answers,prior_infection_sim_derived,urban_rural_derived,vax_number,vaxcat_sim_derived,covid_symp2_v2___1,covid_symp2_v2___2,covid_symp2_v2___3,covid_symp2_v2___4,covid_symp2_v2___5,covid_symp2_v2___6,covid_symp2_v2___7,covid_symp2_v2___8,covid_symp2_v2___9,covid_symp2_v2___10,covid_symp2_v2___11,covid_symp2_v2___12,covid_symp2_v2___13,covid_symp2_v2___14,covid_symp2_v2___15,prevention_yn,sex_birth,household_numb,treat_yn, days_since_symptom_onset
+  id,age_derived,bmi_v2_derived,weight_v2,comorbidity_derived,race_ethn_derived,vax_yn,covid_care,covid_symp_v2,current_smoke_vape_derived,former_smoke_vape_derived,hosp,inc_answers,prior_infection_sim_derived,urban_rural_derived,vax_number,vaxcat_sim_derived,covid_symp2_v2___1,covid_symp2_v2___2,covid_symp2_v2___3,covid_symp2_v2___4,covid_symp2_v2___5,covid_symp2_v2___6,covid_symp2_v2___7,covid_symp2_v2___8,covid_symp2_v2___9,covid_symp2_v2___10,covid_symp2_v2___11,covid_symp2_v2___12,covid_symp2_v2___13,covid_symp2_v2___14,covid_symp2_v2___15,prevention_yn,sex_birth,household_numb,treat_yn
   )
 ```
 
@@ -69,15 +77,6 @@ baseline_features_2 <- baseline_df %>% dplyr::select(
 # for lstm preparation
 ## function applied to several windows, Approach 2
 final_lstm_sets <- build_sliding_datasets_lstm(acute_features_2,baseline_features_2,windows = 1:7)
-
-## single window application using day 1 information, Approach 1
-final_lstm_df <- prepare_lstm_wide(acute_features_2, baseline_features_2,window_start = 1, window_end = 7)
-
-# removing empty/NA values for features
-final_lstm_df <- final_lstm_df[complete.cases(final_lstm_df), ]
-final_lstm_df <- final_lstm_df[apply(final_lstm_df, 1, function(x) !any(x == "")), ]
-final_lstm_df <- final_lstm_df %>%
-      filter(!if_any(contains("covid_care"), ~ .x == 88))
 ```
 
 ```{r}
@@ -102,16 +101,28 @@ final_traditional_df <- final_traditional_df[final_traditional_df$covid_care != 
 
 ```{r}
 # Approach 1
-set.seed(6174)
-
-n <- nrow(final_traditional_df)
-train_idx <- sample(seq_len(n), size = floor(0.8 * n))
-
-train_lstm_wide <- final_lstm_df[train_idx, ]
-test_lstm_wide  <- final_lstm_df[-train_idx, ]
+#
+# §3.5 of lstm_approach2_training_evaluation.md: this split used to be a plain
+# sample(seq_len(n), floor(0.8 * n)) with no conditioning on the outcome -- the
+# one place in the pipeline where the class ratio was left to chance (the CV
+# folds in run_lstm_cv()/run_mlp_keras_cv(), caret::trainControl(), and every
+# bootstrap were already stratified). stratified_train_idx() draws 80% WITHIN
+# each class and recombines, so the positive/negative ratio of the full sample
+# is carried into both halves.
+#
+# preprocess_traditional(), preprocess_mlp() and preprocess_lstm() all call the
+# same helper with the same seed, so Approach 1 and Approach 2 remain consistent
+# with one another.
+train_idx <- stratified_train_idx(final_traditional_df$sym_yn_d14,
+                                  prop = 0.8, seed = 6174)
 
 train_traditional_wide <- final_traditional_df[train_idx, ]
 test_traditional_wide  <- final_traditional_df[-train_idx, ]
+
+# confirm the class ratio actually survived the split
+check_split_balance(list(train = train_traditional_wide,
+                         test  = test_traditional_wide),
+                    label = "Approach 1")
 ```
 
 
@@ -121,7 +132,7 @@ test_traditional_wide  <- final_traditional_df[-train_idx, ]
 
 # training data
 train_traditional_wide <- train_traditional_wide %>%
-  mutate(across(c(contains("pre_health"),vax_yn,covid_symp_v2,current_smoke_vape_derived,former_smoke_vape_derived,hosp,inc_answers,urban_rural_derived,prior_infection_sim_derived,prevention_yn,covid_symp2_v2___1:covid_symp2_v2___15,treat_yn,sex_birth), as.factor))
+  mutate(across(c(contains("pre_health"),vax_yn,covid_symp_v2,current_smoke_vape_derived,former_smoke_vape_derived,hosp,urban_rural_derived,prior_infection_sim_derived,prevention_yn,covid_symp2_v2___1:covid_symp2_v2___15,treat_yn,sex_birth), as.factor))
 
 ## one-hot encode variables "vaxcat_sim_derived","comorbidity_derived", "race_ethn_derived"
 dummies <- model.matrix(~ vaxcat_sim_derived - 1, data = train_traditional_wide)
@@ -166,12 +177,9 @@ train_traditional_wide$household_numb <- factor(train_traditional_wide$household
 ## factor target variable
 train_traditional_wide$sym_yn_d14 <- factor(train_traditional_wide$sym_yn_d14,levels = c(0, 1),labels = c("No", "Yes"))
 
-# remove features with one level, train
-train_traditional_wide <- train_traditional_wide[, sapply(train_traditional_wide, function(x) length(unique(x)) > 1)]
-
 # test data
 test_traditional_wide <- test_traditional_wide %>%
-  mutate(across(c(contains("pre_health"),vax_yn,covid_symp_v2,current_smoke_vape_derived,former_smoke_vape_derived,hosp,inc_answers,urban_rural_derived,prior_infection_sim_derived,prevention_yn,covid_symp2_v2___1,covid_symp2_v2___2,covid_symp2_v2___3,covid_symp2_v2___4,covid_symp2_v2___5,covid_symp2_v2___6,covid_symp2_v2___7,covid_symp2_v2___8,covid_symp2_v2___9,covid_symp2_v2___10,covid_symp2_v2___11,covid_symp2_v2___12,covid_symp2_v2___13,covid_symp2_v2___14,covid_symp2_v2___15,treat_yn,sex_birth), as.factor))
+  mutate(across(c(contains("pre_health"),vax_yn,covid_symp_v2,current_smoke_vape_derived,former_smoke_vape_derived,hosp,urban_rural_derived,prior_infection_sim_derived,prevention_yn,covid_symp2_v2___1,covid_symp2_v2___2,covid_symp2_v2___3,covid_symp2_v2___4,covid_symp2_v2___5,covid_symp2_v2___6,covid_symp2_v2___7,covid_symp2_v2___8,covid_symp2_v2___9,covid_symp2_v2___10,covid_symp2_v2___11,covid_symp2_v2___12,covid_symp2_v2___13,covid_symp2_v2___14,covid_symp2_v2___15,treat_yn,sex_birth), as.factor))
 
 ## one-hot encode variables "vaxcat_sim_derived","comorbidity_derived", "race_ethn_derived"
 dummies <- model.matrix(~ vaxcat_sim_derived - 1, data = test_traditional_wide)
@@ -216,199 +224,300 @@ test_traditional_wide$household_numb <- factor(test_traditional_wide$household_n
 ## factor target variable
 test_traditional_wide$sym_yn_d14 <- factor(test_traditional_wide$sym_yn_d14,levels = c(0, 1),labels = c("No", "Yes"))
 
-# remove features with one level, test
-test_traditional_wide <- test_traditional_wide[, sapply(test_traditional_wide, function(x) length(unique(x)) > 1)]
+# ── §3.6: one shared single-level rule for BOTH halves ────────────────────────
+#
+# This used to be two independent lines --
+#   train_traditional_wide <- train_traditional_wide[, sapply(..., length(unique(x)) > 1)]
+#   test_traditional_wide  <- test_traditional_wide[,  sapply(..., length(unique(x)) > 1)]
+# -- each evaluated against its OWN half, so a column could be dropped from one
+# side and kept on the other. A later chunk patched the train-keeps/test-drops
+# direction by refilling test with 0, but not the reverse.
+#
+# drop_constant_cols() decides from the TRAINING split only (the evaluation split
+# must never influence preprocessing) and mirrors the same removals onto test, so
+# the two column sets cannot diverge. It also checks every column type, which is
+# what catches an all-zero model.matrix() dummy -- a plain numeric 0/1 column
+# that the old factor-only check inside evaluate_models_across_windows() missed.
+app1_dc <- drop_constant_cols(train_traditional_wide, test_traditional_wide,
+                              exclude = c("id", "sym_yn_d14"),
+                              verbose = TRUE, label = "Approach 1")
+train_traditional_wide <- app1_dc$train
+test_traditional_wide  <- app1_dc$test
+```
+
+## MLP Preprocessing
+
+```{r}
+# Approach 1 -- numeric-only MLP inputs
+#
+# The chunk above commits train_traditional_wide / test_traditional_wide to the
+# classical-ML representation (text-labelled ordered factors for health_cur and
+# covid_care, binned vax_number and household_numb, "No"/"Yes" target). Those
+# objects are left exactly as they are and continue to feed the elastic net,
+# random forest and XGBoost chunks below.
+#
+# For the MLP-Keras models we branch off final_traditional_df instead -- i.e.
+# BEFORE any factoring/binning -- and apply only the one-hot encoding step, so
+# every remaining predictor keeps its original numeric coding. This mirrors what
+# prepare_lstm_wide() already does for the LSTM models.
+#
+# preprocess_mlp() reproduces the Approach 1 split exactly: it runs the same
+# stratified_train_idx(sym_yn_d14, 0.8, seed = 6174) on the same
+# final_traditional_df, so its train_idx is identical to the one computed in the
+# "### Test/Train Split" chunk above. Calling it here means Approach 1 and
+# Approach 2 share one implementation of the numeric-only transform rather than
+# duplicating the logic inline.
+mlp_split_app1 <- preprocess_mlp(final_traditional_df, seed = 6174)
+
+train_traditional_wide_mlp <- mlp_split_app1$train
+test_traditional_wide_mlp  <- mlp_split_app1$test
+
+# verify the split matches the Approach 1 train_idx used everywhere else
+stopifnot(identical(sort(train_traditional_wide_mlp$id),
+                    sort(final_traditional_df[train_idx, ]$id)))
+stopifnot(identical(sort(test_traditional_wide_mlp$id),
+                    sort(final_traditional_df[-train_idx, ]$id)))
+```
+
+```{r}
+# Approach 2 -- numeric-only MLP inputs per observation window
+processed_sets_mlp <- lapply(final_traditional_sets, preprocess_mlp)
+names(processed_sets_mlp) <- names(final_traditional_sets)
 ```
 
 ```{r}
 # Approach 2
-# train/test split and factor/bin features
+# train/test split and factor/bin features (classical ML -- unchanged encoding;
+# the split itself is now stratified, and constant columns are dropped against
+# one shared rule, per §3.5 / §3.6)
 processed_sets <- lapply(final_traditional_sets, preprocess_traditional)
 names(processed_sets) <- names(final_traditional_sets)
 ```
 
 ```{r}
+# Sanity checks for the numeric-only MLP path
+#
+# 1. train/test column sets line up after the one-hot backfill
+# 2. no factor / ordered / character columns anywhere
+# 3. health_cur, covid_care, vax_number and household_numb still hold the raw
+#    values they had in final_traditional_sets / final_traditional_df
+
+## Approach 1
+check_mlp_column_alignment(mlp_split_app1, "Approach 1")
+check_mlp_numeric(train_traditional_wide_mlp, "train_traditional_wide_mlp")
+check_mlp_numeric(test_traditional_wide_mlp,  "test_traditional_wide_mlp")
+
+## Approach 2
+invisible(lapply(names(processed_sets_mlp), function(w) {
+  check_mlp_column_alignment(processed_sets_mlp[[w]], w)
+  check_mlp_numeric(processed_sets_mlp[[w]]$train, paste0(w, " (train)"))
+  check_mlp_numeric(processed_sets_mlp[[w]]$test,  paste0(w, " (test)"))
+}))
+
+## Raw-value spot check: values must be unchanged relative to the pre-transform
+## data, matched on id
+## note: health_cur is day-varying in the wide data (health_cur_d1, _d2, ...),
+## so match on prefix rather than exact name
+spot_pattern <- "^(health_cur|covid_care|vax_number|household_numb)(_d\\d+)?$"
+
+spot_check_raw <- function(transformed, source_df, label) {
+  vars <- grep(spot_pattern, names(transformed), value = TRUE)
+  vars <- intersect(vars, names(source_df))
+  src  <- source_df[match(transformed$id, source_df$id), vars, drop = FALSE]
+  ok   <- sapply(vars, function(v) isTRUE(all.equal(transformed[[v]], src[[v]],
+                                                    check.attributes = FALSE)))
+  cat(sprintf("[spot_check_raw] %s: %s\n", label,
+              if (all(ok)) "OK -- raw values unchanged"
+              else paste("MISMATCH in", paste(vars[!ok], collapse = ", "))))
+  invisible(all(ok))
+}
+
+spot_check_raw(train_traditional_wide_mlp, final_traditional_df, "Approach 1 train")
+invisible(lapply(names(processed_sets_mlp), function(w) {
+  spot_check_raw(processed_sets_mlp[[w]]$train, final_traditional_sets[[w]],
+                 paste0(w, " train"))
+}))
+```
+
+```{r}
 # Approach 2
 # train/test split for lstm
+#
+# preprocess_lstm() now (a) stratifies the 80/20 draw on sym_yn_d14 (§3.5) and
+# (b) removes any tensor FEATURE that is constant across all subjects and all
+# timesteps of the training split, dropping its whole _d1..._dT block from both
+# halves so build_lstm_tensor() never meets a partially-removed feature (§3.6).
 processed_sets_lstm <- lapply(final_lstm_sets, preprocess_lstm)
 names(processed_sets_lstm) <- names(final_lstm_sets)
+```
+
+```{r}
+# §3.5 / §3.6 verification for the LSTM windows: class ratio preserved on both
+# sides of every split, and a record of which (if any) features were constant.
+invisible(lapply(names(processed_sets_lstm), function(w) {
+  check_split_balance(processed_sets_lstm[[w]], label = w)
+  dropped <- processed_sets_lstm[[w]]$dropped_features
+  if (length(dropped) > 0) {
+    cat(sprintf("  [%s] constant feature(s) removed: %s\n",
+                w, paste(dropped, collapse = ", ")))
+  }
+}))
 ```
 
 
 # Modeling
 
 ## lstm
-```{r}
-# Approach 1
-## build tensors
-predictor_cols <- setdiff(names(train_lstm_wide),c("id", "sym_yn_d14"))
 
-day1_cols <- predictor_cols[grepl("_d1$", predictor_cols)]
-day1_cols <- sort(day1_cols)
-
-n_features <- length(day1_cols)
-n_samples  <- nrow(train_lstm_wide)
-X_train <- array(NA, dim = c(n_samples, 7, n_features))
-
-for (t in 1:7) {
-  cols_t <- gsub("_d1$", paste0("_d", t), day1_cols)
-
-  # safety check (highly recommended)
-  if (!all(cols_t %in% names(train_lstm_wide))) {
-    stop(paste("Missing columns for day", t))
-  }
-
-  X_train[, t, ] <- as.matrix(train_lstm_wide[, cols_t])
-}
-
-y_train <- train_lstm_wide$sym_yn_d14
-```
+### Tuned LSTM -- hyperparameter search per observation window (§3.1, §3.2, §3.3)
 
 ```{r}
-# train tensor construction
-out <- build_lstm_tensor(train_lstm_wide, timesteps = 7)
-X_train <- out$X
-feature_names <- out$feature_names
-```
+# ══════════════════════════════════════════════════════════════════════════════
+# LSTM hyperparameter grid, Approach 2.
+#
+# WHY: the LSTM previously had no hyperparameter search at all -- one fixed
+# 8-unit, 15-epoch architecture per window, with run_lstm_cv() used only to
+# REPORT a CV estimate, never to SELECT among candidates. The MLP, by contrast,
+# searches 96 configurations per window and reports its best. The comparison
+# figure at the end of this section therefore plotted best-of-96 MLP against a
+# single untuned LSTM run, which structurally favours the MLP. This grid is what
+# makes that figure apples-to-apples.
+#
+# WHAT IS SEARCHED (§3.1, §3.3):
+#   lstm_units  8, 16, 32, 64
+#   n_layers    1 only -- single-layer LSTM. The 2-layer stacked arm was
+#               removed from every preset (see
+#               claude/lstm_single_layer_change_summary.md); this halves the
+#               grid and cuts the tuned-LSTM runtime by roughly 55-65%.
+#   dropout     0, 0.2, 0.4   -- applied to both dropout and recurrent_dropout
+#   l2_reg      0, 0.01       -- kernel + recurrent + output-dense L2
+#   batch_size  16, 32, 64
+#
+# WHAT IS NOT SEARCHED: epochs. §3.1 collapses that axis into a high ceiling
+# (100) plus early stopping (§3.2), which picks the stopping point adaptively
+# per fold instead of making it a grid dimension.
+#
+# SELECTION: by CV AUC on the training data only. The test set is never used to
+# choose a configuration -- the same discipline caret::trainControl() enforces
+# for the classical models.
+#
+# RUNTIME. Each configuration costs (k_cv + 1) = 6 fits per window.
+#   preset "full"     72 configs -> 72 x 7 x 6 = 3,024 fits  (was 144 / 6,048)
+#   preset "doc"      36 configs -> 36 x 7 x 6 = 1,512 fits  (was  72 / 3,024;
+#                                                 the §3.1 grid with no L2 axis)
+#   preset "reduced"   8 configs -> smoke test only           (was  16)
+# Expect several hours on CPU for "full". Switch presets here.
+# ══════════════════════════════════════════════════════════════════════════════
+LSTM_GRID_PRESET <- "full"   # "full" | "doc" | "reduced"
 
-```{r}
-# test tensor construction
-out_test <- build_lstm_tensor(test_lstm_wide, timesteps = 7)
-X_test <- out_test$X
-feature_test_names <- out_test$feature_names
-```
+lstm_cfgs  <- generate_lstm_config_grid(LSTM_GRID_PRESET)
+lstm_names <- generate_lstm_config_names(lstm_cfgs)
 
-```{r}
-# scaling continuous values for train
-continuous_features <- c("age_derived","bmi_v2_derived","weight_v2")
-feature_idx <- which(feature_names %in% continuous_features)
+# Guard: no stacked (multi-layer) LSTM may enter the tuning grid.
+stopifnot(all(vapply(lstm_cfgs, function(cfg) cfg$n_layers, numeric(1)) == 1))
 
-# safety check
-stopifnot(length(feature_idx) == length(continuous_features))
+cat(sprintf("LSTM grid: %d configurations x %d windows = %d tuned runs\n",
+            length(lstm_cfgs), length(processed_sets_lstm),
+            length(lstm_cfgs) * length(processed_sets_lstm)))
 
-# compute mean & sd across subjects AND time
-means <- apply(X_train[, , feature_idx, drop = FALSE], 3, mean, na.rm = TRUE)
-sds   <- apply(X_train[, , feature_idx, drop = FALSE], 3, sd, na.rm = TRUE)
+# Outer loop: observation windows. Inner loop: configurations (run_lstm_grid()).
+model_results_lstm_app2 <- lapply(seq_along(processed_sets_lstm), function(w) {
 
-# scale
-for (j in seq_along(feature_idx)) {
-  X_train[, , feature_idx[j]] <-
-    (X_train[, , feature_idx[j]] - means[j]) / sds[j]
-}
-```
+  timesteps   <- timestep_values[w]
+  current_set <- processed_sets_lstm[[w]]
+  window_name <- names(processed_sets_lstm)[w]
 
-```{r}
-# scaling continuous values for test
-continuous_features <- c("age_derived","bmi_v2_derived","weight_v2")
-feature_idx <- which(feature_test_names %in% continuous_features)
+  cat(sprintf("\n\n========== WINDOW: %s (timesteps = %d) ==========\n",
+              window_name, timesteps))
 
-# safety check
-stopifnot(length(feature_idx) == length(continuous_features))
-
-# compute mean & sd across subjects AND time
-means <- apply(X_test[, , feature_idx, drop = FALSE], 3, mean, na.rm = TRUE)
-sds   <- apply(X_test[, , feature_idx, drop = FALSE], 3, sd, na.rm = TRUE)
-
-# scale
-for (j in seq_along(feature_idx)) {
-  X_test[, , feature_idx[j]] <-
-    (X_test[, , feature_idx[j]] - means[j]) / sds[j]
-}
-```
-
-```{r}
-set.seed(6174)
-tensorflow::set_random_seed(6174)
-# train days 1-7, test on symptom at day 14
-timesteps <- 7
-n_features <- dim(X_train)[3]
-
-model <- keras_model_sequential()
-model %>% 
-  layer_lstm(units = 8,
-             input_shape = c(timesteps, n_features),
-             return_sequences = FALSE) %>%
-  layer_dense(units = 1) %>% 
-  layer_activation('sigmoid')
-
-model %>% compile(
-  loss = "binary_crossentropy",
-  optimizer = "adam",
-  metrics = c("accuracy","AUC")
-)
-
-history <- model %>% fit(
-  X_train, y_train,
-  batch_size = 32,
-  epochs = 15,
-  validation_split = 0.2
-)
-```
-
-```{r}
-y_prob <- model %>% predict(X_test)
-y_test <- test_lstm_wide$sym_yn_d14
-
-roc_obj <- roc(y_test, as.numeric(y_prob))
-auc(roc_obj)
-```
-
-```{r}
-model %>% evaluate(X_test,y_test,batch_size = 32)
-```
-
-
-```{r}
-# function implementation of lstm
-## includes tensor construction, scaling for numeric features, and training
-results_d7 <- run_lstm_model(
-  train_data = train_lstm_wide,
-  test_data = test_lstm_wide,
-  timesteps = 7
-)
-```
-
-```{r}
-# Approach 2
-timestep_values <- 7:13
-
-model_results_lstm <- lapply(seq_along(processed_sets_lstm), function(i) {
-  
-  timesteps   <- timestep_values[i]
-  current_set <- processed_sets_lstm[[i]]
-  
-  cat(sprintf("\n=== Running LSTM for timesteps = %d (%s) ===\n",
-              timesteps, names(processed_sets_lstm)[i]))
-  
-  run_lstm_single(
-    train_data = current_set$train,
-    test_data  = current_set$test,
-    timesteps  = timesteps,
-    seed       = 6174
+  run_lstm_grid(
+    train_data   = current_set$train,
+    test_data    = current_set$test,
+    timesteps    = timesteps,
+    config_list  = lstm_cfgs,
+    config_names = lstm_names,
+    seed         = 6174,
+    k_cv         = 5,
+    epochs       = 100,          # ceiling; early stopping decides the real count
+    # §3.2
+    early_stopping       = TRUE,
+    patience             = 10,
+    monitor              = "val_loss",
+    restore_best_weights = TRUE,
+    # §3.7 -- both OFF by default so the tuned results stay directly comparable
+    # to the baseline. See the "Class imbalance" section below for the opt-in.
+    class_weight = NULL,
+    threshold    = 0.5,
+    verbose      = TRUE
   )
 })
-names(model_results_lstm) <- names(processed_sets_lstm)
+
+names(model_results_lstm_app2) <- names(processed_sets_lstm)
 ```
 
 ```{r}
-results_table_lstm <- create_results_table_lstm_2(model_results_lstm, timestep_values)
-print(results_table_lstm)
+# model_results_lstm_app2 is NESTED (windows -> configs), so the flat builder
+# cannot be used here -- create_results_table_lstm_app2() applies the flat
+# builder per window and prepends a Window column.
+results_table_lstm_app2 <- create_results_table_lstm_app2(
+  model_results_lstm_app2, lstm_names
+)
+
+# (Window, Config) is the key -- Config alone is NOT unique in Approach 2, where
+# each config string appears once per window.
+stopifnot(nrow(results_table_lstm_app2) ==
+            length(processed_sets_lstm) * length(lstm_names))
+stopifnot(!any(duplicated(results_table_lstm_app2[, c("Window", "Config")])))
+
+# Harmonize the CV columns onto SE = SD / sqrt(k). unlist(recursive = FALSE)
+# flattens window-by-window, which is exactly the order
+# create_results_table_lstm_app2() row-binds in; the stopifnot() catches drift.
+lstm_results_flat <- unlist(model_results_lstm_app2, recursive = FALSE)
+stopifnot(length(lstm_results_flat) == nrow(results_table_lstm_app2))
+results_table_lstm_app2 <- harmonize_cv_se(results_table_lstm_app2,
+                                           lstm_results_flat)
+
+# Ordered window factor built here, so every downstream plot inherits it rather
+# than the alphabetical _110, _111, ..., _17 order do.call(rbind) leaves behind.
+results_table_lstm_app2 <- results_table_lstm_app2 %>%
+  mutate(
+    window_end   = as.integer(str_extract(Window, "(?<=_1)\\d+")),
+    window_label = factor(paste0("Days 1-", window_end),
+                          levels = paste0("Days 1-", 7:13))
+  )
+
+print(head(results_table_lstm_app2, 20))
+```
+
+```{r}
+# Best configuration per window, selected on CV AUC -- the LSTM's counterpart to
+# best_mlp_by_window. This is the object the MLP-vs-LSTM comparison figure uses.
+best_lstm_by_window <- results_table_lstm_app2 %>%
+  group_by(window_label) %>%
+  slice_max(CV_AUC, n = 1, with_ties = FALSE) %>%
+  ungroup() %>%
+  mutate(model = "LSTM")
+
+# Which architecture won each window -- report alongside the figure, since the
+# tuned LSTM series is not a single fixed architecture across windows (§3.1
+# expects capacity/regularization to be chosen per window rather than hard-coded).
+# Layers is always 1 now that the stacked arm has been removed from the grid.
+best_lstm_by_window %>%
+  select(window_label, Config, Units, Layers, Dropout, L2, BatchSize,
+         Epochs_Run, Best_Epoch, CV_AUC, CV_AUC_SE, AUC, AUC_SE) %>%
+  arrange(window_label) %>%
+  print()
 ```
 
 ```{r,fig.width=12}
-plot_df <- data.frame(
-  Window    = names(model_results_lstm),
-  Timesteps = timestep_values,
-  AUC       = sapply(model_results_lstm, function(x) x$auc_val),
-  AUC_SD    = sapply(model_results_lstm, function(x) x$auc_sd)
-) %>%
-  mutate(
-    window_end   = as.numeric(sub(".*_1", "", Window)),
-    window_label = paste0("Days 1–", window_end),
-    window_label = factor(window_label,
-                          levels = c("Days 1–7", "Days 1–8", "Days 1–9",
-                                     "Days 1–10", "Days 1–11", "Days 1–12",
-                                     "Days 1–13"))
+# AUC by window for the TUNED (best-per-window) LSTM
+plot_df <- best_lstm_by_window %>%
+  transmute(
+    Window       = Window,
+    AUC          = AUC,
+    AUC_SD       = AUC_SE,
+    window_label = factor(as.character(window_label),
+                          levels = paste0("Days 1-", 7:13))
   )
 ```
 
@@ -445,13 +554,13 @@ ggplot(plot_df, aes(x = window_label, y = AUC, group = 1)) +
 
 ```{r,fig.width=16,fig.height=12}
 make_lstm_plot <- function(plot_df, y_col, sd_col, y_label, title, color) {
-  
+
   plot_df <- plot_df %>%
     rename(Y = all_of(y_col), Y_SD = all_of(sd_col))
-  
+
   y_lo <- max(0, min(plot_df$Y - plot_df$Y_SD, na.rm = TRUE) - 0.02)
   y_hi <- min(1, max(plot_df$Y + plot_df$Y_SD, na.rm = TRUE) + 0.02)
-  
+
   ggplot(plot_df, aes(x = window_label, y = Y, group = 1)) +
     geom_line(color = color, linewidth = 0.8) +
     geom_errorbar(
@@ -479,25 +588,19 @@ make_lstm_plot <- function(plot_df, y_col, sd_col, y_label, title, color) {
       axis.title = element_text(size = 16))
 }
 
-plot_df_lstm <- data.frame(
-  Window   = names(model_results_lstm),
-  Timesteps = timestep_values,
-  # test metrics
-  AUC      = sapply(model_results_lstm, function(x) x$auc_val),
-  AUC_SD   = sapply(model_results_lstm, function(x) x$auc_sd),
-  Acc      = sapply(model_results_lstm, function(x) x$acc_val),
-  Acc_SD   = sapply(model_results_lstm, function(x) x$acc_sd),
-  # CV metrics
-  CV_AUC   = sapply(model_results_lstm, function(x) x$cv_metrics$cv_auc_mean),
-  CV_AUC_SD= sapply(model_results_lstm, function(x) x$cv_metrics$cv_auc_sd),
-  CV_Acc   = sapply(model_results_lstm, function(x) x$cv_metrics$cv_acc_mean),
-  CV_Acc_SD= sapply(model_results_lstm, function(x) x$cv_metrics$cv_acc_sd)
-) %>%
-  mutate(
-    window_end   = as.numeric(sub(".*_1", "", Window)),
-    window_label = paste0("Days 1\u2013", window_end),
-    window_label = factor(window_label,
-                          levels = paste0("Days 1\u2013", 7:13))
+# Built from best_lstm_by_window, i.e. the TUNED LSTM. Every column already comes
+# from results_table_lstm_app2 after harmonize_cv_se(), so CV_*_SE are on the
+# SE = SD / sqrt(k) convention shared with the classical summary.
+plot_df_lstm <- best_lstm_by_window %>%
+  transmute(
+    Window       = Window,
+    Timesteps    = Timesteps,
+    AUC          = AUC,          AUC_SD    = AUC_SE,
+    Acc          = Accuracy,     Acc_SD    = Accuracy_SE,
+    CV_AUC       = CV_AUC,       CV_AUC_SD = CV_AUC_SE,
+    CV_Acc       = CV_Accuracy,  CV_Acc_SD = CV_Accuracy_SE,
+    window_label = factor(as.character(window_label),
+                          levels = paste0("Days 1-", 7:13))
   )
 
 # Column 1: CV | Column 2: Test
@@ -526,22 +629,159 @@ p_test_acc <- make_lstm_plot(plot_df_lstm, "Acc",    "Acc_SD",
 panel <- (p_cv_auc | p_test_auc) /
          (p_cv_acc | p_test_acc)
 
-panel + plot_annotation(
+# keep the annotated version as its own object, so the saved file matches what
+# is displayed (previously the un-annotated `panel` was saved, and to the project
+# root rather than figures/)
+lstm_panel <- panel + plot_annotation(
+  title   = "Tuned LSTM (best configuration per window, selected on CV AUC)",
   theme   = theme(plot.title = element_text(face = "bold", size = 15, hjust = 0.5))
 )
 
-ggsave(filename = "method2_lstm_panel.png",plot= panel,width= 16,height = 12,dpi= 300,bg = "white")
+print(lstm_panel)
+
+ggsave(filename = here("figures", "method2_lstm_panel.png"), plot = lstm_panel,
+       width = 16, height = 12, dpi = 300, bg = "white")
+```
+
+```{r, fig.width=14, fig.height=6}
+# §3.7: plot the training history of each window's CHOSEN configuration, so
+# over/underfitting is visible and documented rather than inferred -- and so the
+# epoch at which early stopping restored the best weights is on the record.
+history_df <- do.call(rbind, lapply(names(model_results_lstm_app2), function(w) {
+  best_cfg <- best_lstm_by_window$Config[
+    as.character(best_lstm_by_window$Window) == w
+  ]
+  if (length(best_cfg) == 0) return(NULL)
+  lstm_history_df(model_results_lstm_app2[[w]][[best_cfg[1]]],
+                  label = paste0("Days 1-", str_extract(w, "(?<=_1)\\d+")))
+}))
+
+if (!is.null(history_df)) {
+  history_df <- history_df %>%
+    filter(metric %in% c("loss", "AUC")) %>%
+    mutate(label = factor(label, levels = paste0("Days 1-", 7:13)))
+
+  lstm_history_plot <- ggplot(history_df,
+                              aes(x = epoch, y = value, colour = split)) +
+    geom_line(linewidth = 0.7) +
+    facet_grid(metric ~ label, scales = "free_y") +
+    scale_colour_manual(values = c(train = "#4E79A7", validation = "#F28E2B")) +
+    labs(x = "Epoch", y = NULL, colour = NULL,
+         title = "Tuned LSTM training history (chosen configuration per window)") +
+    theme_bw(base_size = 12) +
+    theme(legend.position = "bottom",
+          plot.title = element_text(face = "bold", hjust = 0.5))
+
+  print(lstm_history_plot)
+
+  ggsave(here("figures", "method2_lstm_history.png"), lstm_history_plot,
+         width = 14, height = 6, dpi = 300, bg = "white")
+}
+```
+
+
+## mlp
+
+```{r}
+## mlp_keras - Approach 2 (observation windows)
+## NOTE: fed by processed_sets_mlp (numeric-only preprocessing), not
+## processed_sets (factored/binned classical-ML preprocessing).
+mlp_cfgs  <- generate_mlp_config_grid()
+mlp_names <- generate_mlp_config_names(mlp_cfgs)
+
+# Outer loop: iterate over all observation windows in processed_sets_mlp
+model_results_mlp_keras_app2 <- lapply(seq_along(processed_sets_mlp), function(w) {
+  current_set <- processed_sets_mlp[[w]]
+  window_name <- names(processed_sets_mlp)[w]
+
+  cat(sprintf("\n\n========== WINDOW: %s ==========\n", window_name))
+
+  # Inner loop: iterate over all MLP configurations for this window
+  window_results <- lapply(seq_along(mlp_cfgs), function(i) {
+    cfg <- mlp_cfgs[[i]]
+    cat(sprintf("=== Config %d/%d: %s ===\n", i, length(mlp_cfgs), mlp_names[i]))
+    run_mlp_keras_single(current_set$train, current_set$test, cfg$n_layers, cfg$config,
+                         cfg$decay, cfg$epochs, cfg$batch_size, seed = 6174, k_cv = 5, verbose = TRUE)
+  })
+
+  names(window_results) <- mlp_names
+  window_results
+})
+
+names(model_results_mlp_keras_app2) <- names(processed_sets_mlp)
+
+# model_results_mlp_keras_app2 is NESTED (windows -> configs), so the flat
+# builder cannot be used here: it would iterate 1:7, find $architecture = NULL,
+# and fail with "arguments imply differing number of rows: 1, 0".
+results_table_mlp_keras_app2 <- create_results_table_mlp_keras_app2(
+  model_results_mlp_keras_app2, mlp_names
+)
+
+# (Window, Config) is the key -- Config alone is NOT unique in Approach 2, where
+# each config string appears once per window.
+stopifnot(nrow(results_table_mlp_keras_app2) ==
+            length(processed_sets_mlp) * length(mlp_names))            # 7 * 96 = 672
+stopifnot(!any(duplicated(results_table_mlp_keras_app2[, c("Window", "Config")])))
+
+# Harmonize the CV columns onto SE = SD / sqrt(k). unlist(recursive = FALSE)
+# flattens window-by-window, which is exactly the order
+# create_results_table_mlp_keras_app2() row-binds in; the stopifnot() catches
+# any drift.
+mlp_results_flat <- unlist(model_results_mlp_keras_app2, recursive = FALSE)
+stopifnot(length(mlp_results_flat) == nrow(results_table_mlp_keras_app2))
+results_table_mlp_keras_app2 <- harmonize_cv_se(results_table_mlp_keras_app2,
+                                                mlp_results_flat)
+
+# Ordered window factor built here, so every downstream plot inherits it rather
+# than the alphabetical _110, _111, ..., _17 order do.call(rbind) leaves behind.
+results_table_mlp_keras_app2 <- results_table_mlp_keras_app2 %>%
+  mutate(
+    window_end   = as.integer(str_extract(Window, "(?<=_1)\\d+")),
+    window_label = factor(paste0("Days 1-", window_end),
+                          levels = paste0("Days 1-", 7:13))
+  )
+
+print(results_table_mlp_keras_app2)
 ```
 
 ```{r,fig.width=12, fig.height=10}
 # mlp combined with lstm results plot
-model_results_mlp <- model_results$summary %>% filter(model == "MLP") %>% mutate(window_label = paste0("Days 1-", str_extract(window, "(?<=_1)\\d+")))
-results_table_lstm <- results_table_lstm %>% mutate(model = "LSTM", window_label = paste0("Days 1-", str_extract(Window, "(?<=_1)\\d+")))
+#
+# §2 of lstm_approach2_training_evaluation.md: this figure used to plot the
+# best-of-96 MLP configuration per window against a SINGLE, UNTUNED LSTM run,
+# which is not an apples-to-apples comparison and structurally favours the MLP.
+# Both series are now "best configuration at this window, selected on CV AUC":
+#   MLP  -- best of 96 configs   (best_mlp_by_window)
+#   LSTM -- best of the single-layer §3.1 grid, 72 configs under the "full"
+#           preset (best_lstm_by_window)
+# Neither selection ever looks at the test set.
 
-keep_col <- c("model", "window_label", "AUC", "AUC_SE", "CV_AUC", "CV_AUC_SE", "Accuracy", "Accuracy_SE", "CV_Accuracy", "CV_Accuracy_SE")
+best_mlp_by_window <- results_table_mlp_keras_app2 %>%
+  group_by(window_label) %>%
+  slice_max(CV_AUC, n = 1, with_ties = FALSE) %>%
+  ungroup() %>%
+  mutate(model = "MLP")
 
-# combine dataframes
-combined_results_mlp_lstm <- bind_rows(model_results_mlp %>% select(all_of(keep_col)),results_table_lstm %>% select(all_of(keep_col))) %>% mutate(window_label = factor(window_label, levels = paste0("Days 1-", 7:13)))
+# which architecture won each window -- report alongside the figure, since the
+# MLP series is not a single fixed architecture across windows
+best_mlp_by_window %>%
+  select(window_label, Config, Layers, Config_Type, Decay, Epochs, BatchSize,
+         CV_AUC, CV_AUC_SE, AUC, AUC_SE) %>%
+  arrange(window_label) %>%
+  print()
+
+keep_col <- c("model", "window_label", "AUC", "AUC_SE", "CV_AUC", "CV_AUC_SE",
+              "Accuracy", "Accuracy_SE", "CV_Accuracy", "CV_Accuracy_SE")
+
+combined_results_mlp_lstm <- bind_rows(
+    best_mlp_by_window  %>% mutate(window_label = as.character(window_label)) %>%
+                            select(all_of(keep_col)),
+    best_lstm_by_window %>% mutate(window_label = as.character(window_label)) %>%
+                            select(all_of(keep_col))
+  ) %>%
+  mutate(window_label = factor(window_label, levels = paste0("Days 1-", 7:13)))
+
+stopifnot(nrow(combined_results_mlp_lstm) == 14)   # 7 windows x 2 models
 
 # shared aesthetics
 dodge <- position_dodge(width = 0.5)
@@ -576,7 +816,8 @@ p4 <- base_plot(combined_results_mlp_lstm, "Accuracy","Accuracy_SE","Accuracy", 
 # Combine into 2x2 panel, shared legend
 (lstm_mlp_plot <- (p1 | p2) / (p3 | p4) + plot_layout(guides = "collect") & theme(legend.position = "bottom"))
 
-ggsave(filename = "figures/method2_mlp_lstm_panel.png",plot= lstm_mlp_plot,width= 12,height = 10,dpi= 300,units= "in")
+ggsave(filename = here("figures", "method2_mlp_lstm_panel.png"), plot = lstm_mlp_plot,
+       width = 12, height = 10, dpi = 300, units = "in", bg = "white")
 ```
 
 
@@ -645,39 +886,35 @@ auc(roc_obj_enet)
 ```
 
 ```{r}
-# create df for xgb cv and test results
-cv_acc_enet <- mean(enet_model$pred$pred == enet_model$pred$obs)
-cv_auc_enet <- max(enet_model$results$ROC)
+# CV metrics for the BEST TUNE, from its retained fold results.
+#
+# Replaces two defects:
+#   * mean(enet_model$pred$pred == enet_model$pred$obs) returned NaN -- ctrl does
+#     not set savePredictions, so $pred is NULL and the comparison is logical(0)
+#   * max(enet_model$results$ROC) is the maximum over the TUNING GRID, not the
+#     best tune's mean fold ROC -- a different, optimistically larger quantity
+#     than the Approach 2 CV_AUC it is compared against
+enet_rs        <- enet_model$resample            # 5 rows, best tune only
+cv_auc_enet    <- mean(enet_rs$ROC)
+cv_auc_se_enet <- sd(enet_rs$ROC)      / sqrt(nrow(enet_rs))
+cv_acc_enet    <- mean(enet_rs$Accuracy)
+cv_acc_se_enet <- sd(enet_rs$Accuracy) / sqrt(nrow(enet_rs))
 
 enet_prob <- predict(enet_model, test_traditional_wide, type = "prob")[,2]
 enet_pred <- predict(enet_model, test_traditional_wide)
-
-test_acc_enet <- mean(enet_pred == test_traditional_wide$sym_yn_d14)
-test_auc_enet <- auc(test_traditional_wide$sym_yn_d14, enet_prob)
-
-enet_summary <- data.frame(
-  Model = "Elastic Net",
-  CV_Accuracy = cv_acc_enet,
-  Test_Accuracy = test_acc_enet,
-  CV_AUC = cv_auc_enet,
-  Test_AUC = as.numeric(test_auc_enet)
-)
 ```
+
 ```{r}
 enet_roc      <- roc(response = test_traditional_wide$sym_yn_d14, predictor = probs_enet)
 enet_auc_var  <- var(enet_roc, method = "bootstrap", boot.n = 1000, boot.stratified = TRUE)
 enet_acc_boot <- bootstrap_accuracy(test_traditional_wide$sym_yn_d14, enet_pred, boot.n = 1000)
 
-enet_cv_folds <- enet_model$resample
-enet_cv_auc_se <- sd(enet_cv_folds$ROC)      / sqrt(nrow(enet_cv_folds))
-enet_cv_acc_se <- sd(enet_cv_folds$Accuracy) / sqrt(nrow(enet_cv_folds))
-
 enet_summary <- data.frame(
   Model          = "Elastic Net",
   CV_Accuracy    = cv_acc_enet,
-  CV_Accuracy_SE = enet_cv_acc_se,
+  CV_Accuracy_SE = cv_acc_se_enet,
   CV_AUC         = cv_auc_enet,
-  CV_AUC_SE      = enet_cv_auc_se,
+  CV_AUC_SE      = cv_auc_se_enet,
   Test_Accuracy  = as.numeric(confusionMatrix(enet_pred, test_traditional_wide$sym_yn_d14)$overall["Accuracy"]),
   Test_Accuracy_SE = enet_acc_boot$se,
   Test_AUC       = as.numeric(auc(enet_roc)),
@@ -732,23 +969,16 @@ auc(roc_obj_rf)
 ```
 
 ```{r}
-# create df for xgb cv and test results
-cv_acc_rf <- mean(rf_model$pred$pred == rf_model$pred$obs)
-cv_auc_rf <- max(rf_model$results$ROC)
+# CV metrics for the BEST TUNE, from its retained fold results (see the elastic
+# net chunk above for why $pred and max($results$ROC) were both wrong)
+rf_rs        <- rf_model$resample
+cv_auc_rf    <- mean(rf_rs$ROC)
+cv_auc_se_rf <- sd(rf_rs$ROC)      / sqrt(nrow(rf_rs))
+cv_acc_rf    <- mean(rf_rs$Accuracy)
+cv_acc_se_rf <- sd(rf_rs$Accuracy) / sqrt(nrow(rf_rs))
 
 rf_prob <- predict(rf_model, test_traditional_wide, type = "prob")[,2]
 rf_pred <- predict(rf_model, test_traditional_wide)
-
-test_acc_rf <- mean(rf_pred == test_traditional_wide$sym_yn_d14)
-test_auc_rf <- auc(test_traditional_wide$sym_yn_d14, rf_prob)
-
-rf_summary <- data.frame(
-  Model = "Random Forest",
-  CV_Accuracy = cv_acc_rf,
-  Test_Accuracy = test_acc_rf,
-  CV_AUC = cv_auc_rf,
-  Test_AUC = as.numeric(test_auc_rf)
-)
 ```
 
 ```{r}
@@ -756,16 +986,12 @@ rf_roc      <- roc(response = test_traditional_wide$sym_yn_d14, predictor = prob
 rf_auc_var  <- var(rf_roc, method = "bootstrap", boot.n = 1000, boot.stratified = TRUE)
 rf_acc_boot <- bootstrap_accuracy(test_traditional_wide$sym_yn_d14, rf_pred, boot.n = 1000)
 
-rf_cv_folds <- rf_model$resample
-rf_cv_auc_se <- sd(rf_cv_folds$ROC)      / sqrt(nrow(rf_cv_folds))
-rf_cv_acc_se <- sd(rf_cv_folds$Accuracy) / sqrt(nrow(rf_cv_folds))
-
 rf_summary <- data.frame(
   Model          = "Random Forest",
   CV_Accuracy    = cv_acc_rf,
-  CV_Accuracy_SE = rf_cv_acc_se,
+  CV_Accuracy_SE = cv_acc_se_rf,
   CV_AUC         = cv_auc_rf,
-  CV_AUC_SE      = rf_cv_auc_se,
+  CV_AUC_SE      = cv_auc_se_rf,
   Test_Accuracy  = as.numeric(confusionMatrix(rf_pred, test_traditional_wide$sym_yn_d14)$overall["Accuracy"]),
   Test_Accuracy_SE = rf_acc_boot$se,
   Test_AUC       = as.numeric(auc(rf_roc)),
@@ -807,12 +1033,15 @@ best_xgb[, c(
   "ROC","Sens","Spec"
 )]
 
-best_params_xgb <- xgb_model$results[5, ]
+# was hardcoded to xgb_model$results[5, ], which is not the best tune
+best_params_xgb <- xgb_model$results[which.max(xgb_model$results$ROC), ]
 
-confusionMatrix(
-  best_pred_xgb$pred,
-  best_pred_xgb$obs
-)$overall["Accuracy"]
+# was confusionMatrix(best_pred_xgb$pred, best_pred_xgb$obs) -- best_pred_xgb is
+# never defined, so this chunk errored on knit. ctrl does not set
+# savePredictions, so there are no per-observation CV predictions from which to
+# build a confusion matrix; the best tune's mean fold accuracy is the available
+# equivalent and matches the CV_Accuracy reported in xgb_summary below.
+mean(xgb_model$resample$Accuracy)
 ```
 
 ```{r}
@@ -829,23 +1058,16 @@ auc(roc_obj_xgb)
 ```
 
 ```{r}
-# create df for xgb cv and test results
-cv_acc_xgb <- mean(xgb_model$pred$pred == xgb_model$pred$obs)
-cv_auc_xgb <- max(xgb_model$results$ROC)
+# CV metrics for the BEST TUNE, from its retained fold results (see the elastic
+# net chunk above for why $pred and max($results$ROC) were both wrong)
+xgb_rs        <- xgb_model$resample
+cv_auc_xgb    <- mean(xgb_rs$ROC)
+cv_auc_se_xgb <- sd(xgb_rs$ROC)      / sqrt(nrow(xgb_rs))
+cv_acc_xgb    <- mean(xgb_rs$Accuracy)
+cv_acc_se_xgb <- sd(xgb_rs$Accuracy) / sqrt(nrow(xgb_rs))
 
 xgb_prob <- predict(xgb_model, test_traditional_wide, type = "prob")[,2]
 xgb_pred <- predict(xgb_model, test_traditional_wide)
-
-test_acc_xgb <- mean(xgb_pred == test_traditional_wide$sym_yn_d14)
-test_auc_xgb <- auc(test_traditional_wide$sym_yn_d14, xgb_prob)
-
-xgb_summary <- data.frame(
-  Model = "XGBoost",
-  CV_Accuracy = cv_acc_xgb,
-  Test_Accuracy = test_acc_xgb,
-  CV_AUC = cv_auc_xgb,
-  Test_AUC = as.numeric(test_auc_xgb)
-)
 ```
 
 ```{r}
@@ -853,16 +1075,12 @@ xgb_roc      <- roc(response = test_traditional_wide$sym_yn_d14, predictor = pro
 xgb_auc_var  <- var(xgb_roc, method = "bootstrap", boot.n = 1000, boot.stratified = TRUE)
 xgb_acc_boot <- bootstrap_accuracy(test_traditional_wide$sym_yn_d14, xgb_pred, boot.n = 1000)
 
-xgb_cv_folds <- xgb_model$resample
-xgb_cv_auc_se <- sd(xgb_cv_folds$ROC)      / sqrt(nrow(xgb_cv_folds))
-xgb_cv_acc_se <- sd(xgb_cv_folds$Accuracy) / sqrt(nrow(xgb_cv_folds))
-
 xgb_summary <- data.frame(
   Model          = "XGBoost",
   CV_Accuracy    = cv_acc_xgb,
-  CV_Accuracy_SE = xgb_cv_acc_se,
+  CV_Accuracy_SE = cv_acc_se_xgb,
   CV_AUC         = cv_auc_xgb,
-  CV_AUC_SE      = xgb_cv_auc_se,
+  CV_AUC_SE      = cv_auc_se_xgb,
   Test_Accuracy  = as.numeric(confusionMatrix(xgb_pred, test_traditional_wide$sym_yn_d14)$overall["Accuracy"]),
   Test_Accuracy_SE = xgb_acc_boot$se,
   Test_AUC       = as.numeric(auc(xgb_roc)),
@@ -874,116 +1092,44 @@ xgb_summary <- data.frame(
 ```{r}
 varImp(xgb_model)
 ```
+
 ##mlp
-```{r}
-## MLP
-mlp_grid <- expand.grid(
-    size  = c(4, 8, 16, 32, 64),      # neurons in the hidden layer
-    decay = c(0.001, 0.01, 0.1)    # L2 weight decay (regularization)
-  )
-
-## Scale only continuous features for MLP
-cols_to_scale <- c("age_derived", "bmi_v2_derived", "weight_v2")
-
-train_traditional_wide_mlp <- train_traditional_wide
-test_traditional_wide_mlp  <- test_traditional_wide
-
-# Compute scaling parameters from training data only (avoids data leakage)
-scale_means <- sapply(cols_to_scale, function(col) mean(train_traditional_wide_mlp[[col]], na.rm = TRUE))
-scale_sds   <- sapply(cols_to_scale, function(col) sd(train_traditional_wide_mlp[[col]],   na.rm = TRUE))
-
-for (col in cols_to_scale) {
-  train_traditional_wide_mlp[[col]] <- (train_traditional_wide_mlp[[col]] - scale_means[col]) / scale_sds[col]
-  test_traditional_wide_mlp[[col]]  <- (test_traditional_wide_mlp[[col]]  - scale_means[col]) / scale_sds[col]
-}
-
-mlp_model <- train(
-  sym_yn_d14 ~ . - id,
-  data  = train_traditional_wide_mlp,
-  method= "nnet",
-  trControl = ctrl,
-  tuneGrid  = mlp_grid,
-  metric= "ROC",
-  # nnet-specific args passed via ...
-  maxit = 500,   # max iterations for convergence
-  MaxNWts   = 8000,  # max weights — increase if you have many predictors
-  trace = FALSE  # suppress nnet's per-iteration output
-    )
-```
 
 ```{r}
-# cv evaluation - MLP
-best_mlp <- mlp_model$results[which.max(mlp_model$results$ROC), ]
-best_mlp[, c("size", "decay", "ROC", "Sens", "Spec")]
+## mlp_keras - Approach 1
+## NOTE: fed by train_traditional_wide_mlp / test_traditional_wide_mlp
+## (numeric-only preprocessing), not the factored/binned
+## train_traditional_wide / test_traditional_wide used by the classical models.
+mlp_cfgs <- generate_mlp_config_grid()
+mlp_names <- generate_mlp_config_names(mlp_cfgs)
+model_results_mlp_keras <- lapply(seq_along(mlp_cfgs), function(i) {
+  cfg <- mlp_cfgs[[i]]
+  cat(sprintf("\n=== MLP Config %d/%d: %s ===\n", i, length(mlp_cfgs), mlp_names[i]))
+  run_mlp_keras_single(train_traditional_wide_mlp, test_traditional_wide_mlp, cfg$n_layers, cfg$config,
+                       cfg$decay, cfg$epochs, cfg$batch_size, seed = 6174, k_cv = 5, verbose = TRUE)
+})
+names(model_results_mlp_keras) <- mlp_names
 
-best_pred_mlp <- mlp_model$pred[
-  mlp_model$pred$size  == mlp_model$bestTune$size &
-  mlp_model$pred$decay == mlp_model$bestTune$decay, 
-]
+# Approach 1 MLP results are FLAT (96 elements), so the flat builder is correct
+results_table_mlp_keras <- create_results_table_mlp_keras(model_results_mlp_keras, mlp_names)
 
-confusionMatrix(
-  factor(best_pred_mlp$pred, levels = levels(train_traditional_wide_mlp$sym_yn_d14)),
-  factor(best_pred_mlp$obs,  levels = levels(train_traditional_wide_mlp$sym_yn_d14))
-)$overall["Accuracy"]
-```
+# CV_*_SE arrives as the fold SD; put it on the sd/sqrt(k) convention
+results_table_mlp_keras <- harmonize_cv_se(results_table_mlp_keras,
+                                           model_results_mlp_keras)
 
-```{r}
-# test eval - mlp
-pred_classes_mlp <- predict(mlp_model, newdata = test_traditional_wide_mlp)
-confusionMatrix(pred_classes_mlp, test_traditional_wide_mlp$sym_yn_d14)
-
-## ROC/AUC
-probs_mlp <- predict(mlp_model, newdata = test_traditional_wide_mlp, type = "prob")[, 1]
-roc_obj_mlp <- roc(response = test_traditional_wide_mlp$sym_yn_d14, predictor = probs_mlp)
-plot(roc_obj_mlp)
-auc(roc_obj_mlp)
-```
-
-```{r}
-# create df for xgb cv and test results
-cv_acc_mlp <- mean(mlp_model$pred$pred == mlp_model$pred$obs)
-cv_auc_mlp <- max(mlp_model$results$ROC)
-
-mlp_prob <- predict(mlp_model, test_traditional_wide_mlp, type = "prob")[,2]
-mlp_pred <- predict(mlp_model, test_traditional_wide_mlp)
-
-test_acc_mlp <- mean(mlp_pred == test_traditional_wide_mlp$sym_yn_d14)
-test_auc_mlp <- auc(test_traditional_wide_mlp$sym_yn_d14, mlp_prob)
-
-mlp_summary <- data.frame(
-  Model = "MLP",
-  CV_Accuracy = cv_acc_mlp,
-  Test_Accuracy = test_acc_mlp,
-  CV_AUC = cv_auc_mlp,
-  Test_AUC = as.numeric(test_auc_mlp)
-)
-```
-
-```{r}
-mlp_roc      <- roc(response = test_traditional_wide_mlp$sym_yn_d14, predictor = probs_mlp)
-mlp_auc_var  <- var(mlp_roc, method = "bootstrap", boot.n = 1000, boot.stratified = TRUE)
-mlp_acc_boot <- bootstrap_accuracy(test_traditional_wide_mlp$sym_yn_d14, mlp_pred, boot.n = 1000)
-
-mlp_cv_folds <- mlp_model$resample
-mlp_cv_auc_se <- sd(mlp_cv_folds$ROC)      / sqrt(nrow(mlp_cv_folds))
-mlp_cv_acc_se <- sd(mlp_cv_folds$Accuracy) / sqrt(nrow(mlp_cv_folds))
-
-mlp_summary <- data.frame(
-  Model          = "MLP",
-  CV_Accuracy    = cv_acc_mlp,
-  CV_Accuracy_SE = mlp_cv_acc_se,
-  CV_AUC         = cv_auc_mlp,
-  CV_AUC_SE      = mlp_cv_auc_se,
-  Test_Accuracy  = as.numeric(confusionMatrix(mlp_pred, test_traditional_wide_mlp$sym_yn_d14)$overall["Accuracy"]),
-  Test_Accuracy_SE = mlp_acc_boot$se,
-  Test_AUC       = as.numeric(auc(mlp_roc)),
-  Test_AUC_SE    = sqrt(mlp_auc_var))
+print(results_table_mlp_keras)
 ```
 
 
 ```{r}
-# Approach 2, classical ml modeling and evaluation
+# Approach 2, Classical ml modeling and evaluation
 model_results <- evaluate_models_across_windows(processed_sets)
+
+# Put Accuracy_SE on the stratified bootstrap and CV_* on sd/sqrt(k), so every
+# column in the classical summary matches the neural tables. Post-hoc: this
+# regenerates test predictions from the STORED caret fits (deterministic at
+# predict time) and refits nothing.
+model_results <- harmonize_classical_summary(model_results, processed_sets)
 ```
 
 ```{r}
@@ -996,24 +1142,18 @@ model_results$summary
 ## CV
 ```{r}
 # pull CV results from every window and model in one tidy dataframe
-cv_results <- map_dfr(names(model_results$results), function(nm) {
-  window_res <- model_results$results[[nm]]
-  
-  map_dfr(c("elasticnet", "randomForest", "xgboost","mlp"), function(mod) {
-    window_res[[mod]]$model$resample %>%
-      select(ROC, Accuracy = Accuracy, Resample) %>%
-      mutate(window = nm, model = mod)
-  })
-})
-
+#
+# NOTE: evaluate_models_across_windows() trains only enet / rf / xgb -- it stores
+# no $mlp element, so the former res$mlp$model$resample line evaluated to
+# NULL$model and errored. The MLP is not in model_results; it lives in
+# results_table_mlp_keras_app2 and is compared against the LSTM separately.
 cv_results <- map_dfr(names(model_results$results), function(nm) {
   res <- model_results$results[[nm]]
-  
+
   bind_rows(
     res$elasticnet$model$resample   %>% mutate(window = nm, model = "Elastic Net"),
     res$randomForest$model$resample %>% mutate(window = nm, model = "Random Forest"),
-    res$xgboost$model$resample      %>% mutate(window = nm, model = "XGBoost"),
-    res$mlp$model$resample      %>% mutate(window = nm, model = "MLP")
+    res$xgboost$model$resample      %>% mutate(window = nm, model = "XGBoost")
   )
 }) %>%
   mutate(
@@ -1030,7 +1170,7 @@ cv_results <- map_dfr(names(model_results$results), function(nm) {
       "Days 1-7","Days 1-8","Days 1-9","Days 1-10",
       "Days 1-11","Days 1-12","Days 1-13"
     )),
-    model = factor(model, levels = c("Elastic Net", "Random Forest", "XGBoost", "MLP"))
+    model = factor(model, levels = c("Elastic Net", "Random Forest", "XGBoost"))
   )
 ```
 
@@ -1051,7 +1191,7 @@ model_results$summary %>%
       "Days 1-7","Days 1-8","Days 1-9","Days 1-10",
       "Days 1-11","Days 1-12","Days 1-13"
     )),
-    model = factor(model, levels = c("Elastic Net", "Random Forest", "XGBoost", "MLP"))
+    model = factor(model, levels = c("Elastic Net", "Random Forest", "XGBoost"))
   ) %>%
   ggplot(aes(x = window_label, y = CV_Accuracy, fill = model)) +
   geom_col(position = position_dodge(width = 0.8), width = 0.7) +
@@ -1071,8 +1211,7 @@ model_results$summary %>%
   scale_fill_manual(values = c(
     "Elastic Net"   = "#4E79A7",
     "Random Forest" = "#59A14F",
-    "XGBoost"       = "#E15759",
-    "MLP" = "#FFBF00"
+    "XGBoost"       = "#E15759"
   )) +
   scale_y_continuous(
     limits = c(0, 1.05),
@@ -1109,7 +1248,7 @@ model_results$summary %>%
       "Days 1-7","Days 1-8","Days 1-9","Days 1-10",
       "Days 1-11","Days 1-12","Days 1-13"
     )),
-    model = factor(model, levels = c("Elastic Net", "Random Forest", "XGBoost", "MLP"))
+    model = factor(model, levels = c("Elastic Net", "Random Forest", "XGBoost"))
   ) %>%
   ggplot(aes(x = window_label, y = CV_AUC, fill = model)) +
   geom_col(position = position_dodge(width = 0.8), width = 0.7) +
@@ -1129,8 +1268,7 @@ model_results$summary %>%
   scale_fill_manual(values = c(
     "Elastic Net"   = "#4E79A7",
     "Random Forest" = "#59A14F",
-    "XGBoost"       = "#E15759",
-    "MLP" = "#FFBF00"
+    "XGBoost"       = "#E15759"
   )) +
   scale_y_continuous(
     limits = c(0, 1.05),
@@ -1292,7 +1430,8 @@ final_plot <- (p_cv_auc | p_test_auc) / (p_cv_acc | p_test_acc) /
   cowplot::plot_grid(shared_legend) +
   plot_layout(heights = c(1, 1, 0.1))
 
-ggsave(filename = "figures/method1_results_baseline.png",plot = final_plot,width= 12,height = 10,dpi= 300,units= "in")
+ggsave(filename = here("figures", "method1_results_baseline.png"), plot = final_plot,
+       width = 12, height = 10, dpi = 300, units = "in", bg = "white")
 ```
 
 ```{r,fig.width=12}
@@ -1312,7 +1451,7 @@ model_results$summary %>%
       "Days 1-7","Days 1-8","Days 1-9","Days 1-10",
       "Days 1-11","Days 1-12","Days 1-13"
     )),
-    model = factor(model, levels = c("Elastic Net", "Random Forest", "XGBoost","MLP"))
+    model = factor(model, levels = c("Elastic Net", "Random Forest", "XGBoost"))
   ) %>%
   ggplot(aes(x = window_label, y = AUC, fill = model)) +
   geom_col(position = position_dodge(width = 0.8), width = 0.7) +
@@ -1332,8 +1471,7 @@ model_results$summary %>%
   scale_fill_manual(values = c(
     "Elastic Net"  = "#4E79A7",
     "Random Forest" = "#59A14F",
-    "XGBoost"      = "#E15759",
-    "MLP" = "#FFBF00"
+    "XGBoost"      = "#E15759"
   )) +
   scale_y_continuous(
     limits = c(0, 1.00),
@@ -1342,7 +1480,7 @@ model_results$summary %>%
   ) +
   labs(
     x    = "Observation Window",
-    y    = "Accuracy",
+    y    = "Test AUC",
     fill = "Model"
   ) +
   theme_bw(base_size = 13) +
@@ -1355,6 +1493,7 @@ model_results$summary %>%
 
 ```{r,fig.width=12}
 # Approach 2, test Accuracy
+# (previously plotted AUC / AUC_SE under this heading; now plots Accuracy)
 model_results$summary %>%
   mutate(
     window_label = case_when(
@@ -1370,18 +1509,18 @@ model_results$summary %>%
       "Days 1-7","Days 1-8","Days 1-9","Days 1-10",
       "Days 1-11","Days 1-12","Days 1-13"
     )),
-    model = factor(model, levels = c("Elastic Net", "Random Forest", "XGBoost","MLP"))
+    model = factor(model, levels = c("Elastic Net", "Random Forest", "XGBoost"))
   ) %>%
-  ggplot(aes(x = window_label, y = AUC, fill = model)) +
+  ggplot(aes(x = window_label, y = Accuracy, fill = model)) +
   geom_col(position = position_dodge(width = 0.8), width = 0.7) +
   geom_errorbar(
-    aes(ymin = AUC - AUC_SE, ymax = AUC + AUC_SE),
+    aes(ymin = Accuracy - Accuracy_SE, ymax = Accuracy + Accuracy_SE),
     position = position_dodge(width = 0.8),
     width = 0.25,
     linewidth = 0.6
   ) +
   geom_text(
-    aes(y = AUC + AUC_SE, label = sprintf("%.3f", AUC)),
+    aes(y = Accuracy + Accuracy_SE, label = sprintf("%.3f", Accuracy)),
     position = position_dodge(width = 0.8),
     vjust = -0.5,
     size = 3.5,
@@ -1390,8 +1529,7 @@ model_results$summary %>%
   scale_fill_manual(values = c(
     "Elastic Net"      = "#4E79A7",
     "Random Forest" = "#59A14F",
-    "XGBoost"       = "#E15759",
-    "MLP" = "#FFBF00"
+    "XGBoost"       = "#E15759"
   )) +
   scale_y_continuous(
     limits = c(0, 1.00),
@@ -1400,7 +1538,7 @@ model_results$summary %>%
   ) +
   labs(
     x     = "Observation Window",
-    y     = "AUC",
+    y     = "Test Accuracy",
     fill  = "Model"
   ) +
   theme_bw(base_size = 13) +
@@ -1412,7 +1550,11 @@ model_results$summary %>%
 
 ```{r,fig.width=19,fig.height=12}
 # prepare data
-plot_data <- model_results$summary %>% filter(model != "MLP") %>% 
+#
+# the former filter(model != "MLP") is dropped: evaluate_models_across_windows()
+# emits no MLP rows, so it can no longer match anything and leaving it in implies
+# MLP rows might appear
+plot_data <- model_results$summary %>%
   mutate(
     window_label = case_when(
       window == "final_traditional_df_17"  ~ "Days 1-7",
@@ -1427,13 +1569,12 @@ plot_data <- model_results$summary %>% filter(model != "MLP") %>%
       "Days 1-7","Days 1-8","Days 1-9","Days 1-10",
       "Days 1-11","Days 1-12","Days 1-13"
     )),
-    model = factor(model, levels = c("Elastic Net", "Random Forest", "XGBoost", "MLP")))
+    model = factor(model, levels = c("Elastic Net", "Random Forest", "XGBoost")))
 
 model_colors <- c(
   "Elastic Net"   = "#4E79A7",
   "Random Forest" = "#59A14F",
-  "XGBoost"       = "#E15759",
-  "MLP" = "#FFBF00"
+  "XGBoost"       = "#E15759"
 )
 
 # factory function
@@ -1494,8 +1635,6 @@ p_test_acc <- make_bar_plot(plot_data, "Accuracy",    "Accuracy_SE",    "Test Ac
 panel <- (p_cv_auc | p_test_auc) / (p_cv_acc | p_test_acc) +
   plot_layout(guides = "collect") +
   plot_annotation(
-    title    = "Model Performance: Cross-Validation vs. Test Results",
-    subtitle = "Rows: Metric  |  Columns: CV (left) · Test (right)  |  Error bars: ± SE",
     theme    = theme(
       plot.title    = element_text(size = 13, face = "bold", hjust = 0.5),
       plot.subtitle = element_text(size = 10, hjust = 0.5, color = "gray40")
@@ -1507,7 +1646,7 @@ panel <- (p_cv_auc | p_test_auc) / (p_cv_acc | p_test_acc) +
 print(panel)
 
 ggsave(
-  filename = "figures/method2_performance_panel.png",
+  filename = here("figures", "method2_performance_panel.png"),
   plot     = panel,
   width    = 19,
   height   = 12,
@@ -1516,4 +1655,3 @@ ggsave(
 )
 
 ```
-

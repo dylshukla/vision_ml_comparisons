@@ -1,0 +1,4 @@
+"stage","configs_per_task","sec_per_config","task_hours","walltime_hours_x1.5"
+"LSTM (observed worst config)",18,114.501043796539,0.572505218982697,0.858757828474045
+"LSTM (100-epoch ceiling bound)",18,426.51597449654,2.1325798724827,3.19886980872405
+"MLP (worst config)",24,83.4952526092529,0.55663501739502,0.834952526092529
