@@ -14,3 +14,4 @@ documents/
 # Private archive
 archive/
 .DS_Store
+logs/

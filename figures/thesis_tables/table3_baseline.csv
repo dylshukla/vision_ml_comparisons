@@ -1,0 +1,29 @@
+"Characteristic","Value","level"
+"Characteristic","n = 3,201",-1
+"Age","47.97 (15.64)",0
+"Sex at Birth","",0
+"Female","2,354/3,200 (74%)",1
+"Male","846/3,200 (26%)",1
+"Missing","1",1
+"BMI","29.29 (7.61)",0
+"Missing","3",1
+"Race/Ethnicity","",0
+"African American/Black, Hispanic","5/3,192 (0.2%)",1
+"African American/Black, Non-Hispanic","292/3,192 (9.1%)",1
+"Caucasian/White, Hispanic","104/3,192 (3.3%)",1
+"Caucasian/White, Non-Hispanic","2,514/3,192 (79%)",1
+"Other Races, Hispanic","68/3,192 (2.1%)",1
+"Other Races, Non-Hispanic","209/3,192 (6.5%)",1
+"Missing or Unknown","9",1
+"Current Smoking/Vaping Status","253/3,200 (7.9%)",0
+"Missing","1",1
+"Comorbidity","",0
+"COPD/Lung Disease","152/3,201 (4.7%)",1
+"Diabetes","74/3,201 (2.3%)",1
+"Hypertension","407/3,201 (13%)",1
+"Multiple","401/3,201 (13%)",1
+"Other Single Comorbidity","184/3,201 (5.7%)",1
+"None","1,983/3,201 (62%)",1
+"Recent COVID Symptoms","3,135/3,199 (98%)",0
+"Missing","2",1
+"Vaccination Status (y/n)","3,030/3,201 (95%)",0
