@@ -1,23 +1,23 @@
-# 13_thesis_tables.R -- every number for Figure 2 and Tables 3, 5, 6, 7, 8, A1
-#                       of shukla_dylan_thesis.docx, from saved outputs only
-#                       (no model is refit).
+# 13_thesis_tables.R -- every number for Tables 4, 5, 6, 7, 8 and A1 of
+#                       shukla_dylan_manuscript_draft.docx, from saved outputs
+#                       only (no model is refit). Tables 1-3 are static text;
+#                       the figures come from the earlier assemble scripts.
 #
 # Reads (all relative to VISION_ROOT):
 #   data/base_dat_deidentified.csv                     Table 5 (filtered to inc_answers == 1)
-#   results/approach3/app3_cohort_table.csv            Figure 2, Table 3, Table A1 check
+#   results/approach3/app3_cohort_table.csv            Table 4, Table A1 check
 #   results/approach3/app3_classical_summary.csv       Table A1
 #   results/approach1_xgb_varimp.csv                   Table 6
 #   rds/classical_app2/w1.rds ... w7.rds               Table 7
 #   rds/app3/classical/<subgroup>_w<1..7>.rds          Table 8
 #
 # Writes results/thesis_tables/:
-#   figure2_subgroup_n_days1-7.csv / .png
+#   table4_subgroup_sizes.csv
 #   table5_baseline.csv
-#   table3_subgroup_sizes.csv
-#   tableA1_sens_spec.csv
 #   table6_xgb_app1_top10.csv
 #   table7_xgb_app2_top3.csv
 #   table8_xgb_app3_top3.csv
+#   tableA1_sens_spec.csv
 #   xgb_varimp_top10_long.csv      top 10 for every XGBoost model (for checking)
 #
 # Copy that folder to your Mac and run make_thesis_tables_docx.R to get the
@@ -33,7 +33,6 @@ suppressPackageStartupMessages({
   library(caret)     # so stored train / varImp.train objects deserialize cleanly
   library(dplyr)
   library(tidyr)
-  library(ggplot2)
 })
 
 out_dir <- file.path("results", "thesis_tables")
@@ -48,6 +47,7 @@ SUB_KEYS   <- c("flu", "heent", "nvd", "mental", "other")       # thesis column 
 SUB_LABELS <- c(flu = "Flu", heent = "HEENT", nvd = "NVD", mental = "Mental", other = "Other")
 WINDOWS    <- paste0("Days 1-", 7:13)
 TOP_A4 <- 10; TOP_A56 <- 3
+BIG_MARK <- ""   # thousands separator in Table 5 ("" -> 3201, as in the manuscript; "," -> 3,201)
 
 # window name "final_traditional_df_17" -> "Days 1-7", "..._110" -> "Days 1-10"
 window_label <- function(nm) paste0("Days 1-", sub("^final_traditional_df_1", "", nm))
@@ -158,7 +158,7 @@ xgb_from_piece <- function(p) {
 }
 
 # ══════════════════════════════════════════════════════════════════════════════
-# Figure 2 and Table 3 -- subgroup sizes
+# Table 4 -- subgroup sizes (train / test / total by observation window)
 # ══════════════════════════════════════════════════════════════════════════════
 cohort <- read.csv(file.path("results", "approach3", "app3_cohort_table.csv")) %>%
   filter(data == "classical/MLP") %>%               # LSTM rows carry the same n
@@ -166,32 +166,6 @@ cohort <- read.csv(file.path("results", "approach3", "app3_cohort_table.csv")) %
          window_label = factor(window_label, levels = WINDOWS))
 stopifnot(nrow(cohort) == length(SUB_KEYS) * length(WINDOWS),
           all(cohort$n_train + cohort$n_test == cohort$n_analysis))
-
-fig2 <- cohort %>%
-  filter(window_label == "Days 1-7") %>%
-  transmute(Subgroup = SUB_LABELS[as.character(key)], key, Train = n_train, Test = n_test,
-            Total = n_analysis) %>%
-  arrange(key)
-save_csv(select(fig2, -key), "figure2_subgroup_n_days1-7.csv")
-
-fig2_long <- fig2 %>%
-  pivot_longer(c(Train, Test), names_to = "Set", values_to = "n") %>%
-  mutate(Subgroup = factor(Subgroup, levels = SUB_LABELS),
-         Set = factor(Set, levels = c("Train", "Test")))
-p_fig2 <- ggplot(fig2_long, aes(Subgroup, n, fill = Set)) +
-  geom_col(position = position_dodge(width = 0.8), width = 0.72, colour = "white", linewidth = 0.4) +
-  geom_text(aes(label = format(n, big.mark = ",")), position = position_dodge(width = 0.8),
-            vjust = -0.45, size = 3.2, colour = "grey20") +
-  scale_fill_manual(values = c(Train = "#2a78d6", Test = "#eb6834")) +
-  scale_y_continuous(labels = scales::comma, expand = expansion(mult = c(0, 0.08))) +
-  labs(x = "Symptom subgroup (Day 1)", y = "Participants (n)", fill = NULL) +
-  theme_minimal(base_size = 11) +
-  theme(panel.grid.major.x = element_blank(), panel.grid.minor = element_blank(),
-        panel.grid.major.y = element_line(colour = "grey88", linewidth = 0.3),
-        legend.position = "top", axis.text = element_text(colour = "grey25"))
-ggsave(file.path(out_dir, "figure2_subgroup_n_days1-7.png"), p_fig2,
-       width = 6.5, height = 4, dpi = 300, bg = "white")
-say("wrote ", file.path(out_dir, "figure2_subgroup_n_days1-7.png"))
 
 tableA1 <- cohort %>%
   select(window_label, key, Train = n_train, Test = n_test, Total = n_analysis) %>%
@@ -201,7 +175,7 @@ tableA1 <- cohort %>%
   mutate(key = SUB_LABELS[as.character(key)]) %>%
   pivot_wider(names_from = key, values_from = n) %>%
   rename(`Observation Window` = window_label)
-save_csv(tableA1, "table3_subgroup_sizes.csv")
+save_csv(tableA1, "table4_subgroup_sizes.csv")
 
 # ══════════════════════════════════════════════════════════════════════════════
 # Table A1 -- test sensitivity / specificity (Elastic Net, Random Forest, XGBoost)
@@ -335,7 +309,7 @@ for (v in c("sex_birth", "current_smoke_vape_derived", "covid_symp_v2", "vax_yn"
   say("  ", v, ": ", paste(names(tb), tb, sep = "=", collapse = ", "))
 }
 
-big  <- function(x) format(x, big.mark = ",", scientific = FALSE, trim = TRUE)
+big  <- function(x) format(x, big.mark = BIG_MARK, scientific = FALSE, trim = TRUE)
 pct  <- function(n, d) { p <- 100 * n / d
   ifelse(p > 0 & p < 0.1, "<0.1", ifelse(p < 10, sprintf("%.1f", p), sprintf("%.0f", p))) }
 npct <- function(n, d) sprintf("%s/%s (%s%%)", big(n), big(d), pct(n, d))

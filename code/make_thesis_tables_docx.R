@@ -1,8 +1,8 @@
 # make_thesis_tables_docx.R -- run on your Mac (step 2 of 2).
 #
 # Turns the CSVs written on Longleaf by 13_thesis_tables.R into one Word file,
-# thesis_tables.docx, with Figure 2 and Tables 3, 5, 6, 7, 8, A1 laid out
-# like the thesis. Copy each table into shukla_dylan_thesis.docx.
+# thesis_tables.docx, with Tables 4, 5, 6, 7, 8 and A1 in manuscript order.
+# Copy each table into shukla_dylan_manuscript_draft.docx.
 #
 # One-time setup:  install.packages(c("flextable", "officer"))
 #
@@ -29,7 +29,8 @@ rd <- function(f) {
   if (!file.exists(p)) stop("missing ", p, " -- did 13_thesis_tables.R finish?")
   read.csv(p, check.names = FALSE, stringsAsFactors = FALSE, na.strings = "")
 }
-comma <- function(x) format(x, big.mark = ",", trim = TRUE)
+BIG_MARK <- ""   # thousands separator for Table 4 ("" -> 1327, as in the manuscript; "," -> 1,327)
+comma <- function(x) format(x, big.mark = BIG_MARK, trim = TRUE)
 
 FONT <- "Times New Roman"; SIZE <- 10
 style <- function(ft) {
@@ -57,15 +58,16 @@ add_table <- function(doc, ft, label, text) {
 
 doc <- read_docx()
 
-# ── Figure 2 ──────────────────────────────────────────────────────────────────
-doc <- doc |>
-  body_add_img(file.path(in_dir, "figure2_subgroup_n_days1-7.png"), width = 6.5, height = 4) |>
-  caption("Figure 2", "Symptom Subgroup Training Data Size for Observation Window of Days 1-7.") |>
-  body_add_par("")
-f2 <- rd("figure2_subgroup_n_days1-7.csv")
-f2[-1] <- lapply(f2[-1], comma)
-doc <- add_table(doc, style(flextable(f2)), "Figure 2 values",
-                 "Participants per subgroup, Days 1-7 (not for the thesis; for checking the plot).")
+# ── Table 4 (subgroup sizes) ──────────────────────────────────────────────────────────────────
+a1 <- rd("table4_subgroup_sizes.csv")
+a1[-(1:2)] <- lapply(a1[-(1:2)], comma)
+ft_a1 <- style(flextable(a1)) |>
+  merge_v(j = "Observation Window") |>
+  hline(i = which(a1$Set == "Total" & seq_len(nrow(a1)) < nrow(a1)),
+        border = fp_border(width = 0.5, color = "grey60")) |>
+  align(j = 3:ncol(a1), align = "right", part = "all")
+doc <- add_table(doc, ft_a1, "Table 4",
+                 "Symptom Subgroup Sizes (n) by Observation Window for Approach 3.")
 
 # ── Table 5 (baseline) ───────────────────────────────────────────────────────────────────
 t3 <- rd("table5_baseline.csv")
@@ -77,28 +79,7 @@ ft3 <- style(ft3) |>
   padding(i = which(t3$level == 1), j = 1, padding.left = 14) |>
   font(fontname = FONT, part = "footer") |> fontsize(size = SIZE - 1, part = "footer")
 doc <- add_table(doc, ft3, "Table 5",
-  "Baseline demographic and health characteristics of participants enrolled in Arm 1 of the VISION Study.")
-
-# ── Table 3 (subgroup sizes) ──────────────────────────────────────────────────────────────────
-a1 <- rd("table3_subgroup_sizes.csv")
-a1[-(1:2)] <- lapply(a1[-(1:2)], comma)
-ft_a1 <- style(flextable(a1)) |>
-  merge_v(j = "Observation Window") |>
-  hline(i = which(a1$Set == "Total" & seq_len(nrow(a1)) < nrow(a1)),
-        border = fp_border(width = 0.5, color = "grey60")) |>
-  align(j = 3:ncol(a1), align = "right", part = "all")
-doc <- add_table(doc, ft_a1, "Table 3",
-                 "Symptom Subgroup Sizes (n) by Observation Window for Approach 3.")
-
-# ── Table A1 (sens/spec) ──────────────────────────────────────────────────────────────────
-a3 <- rd("tableA1_sens_spec.csv")
-ft_a3 <- style(flextable(a3)) |>
-  merge_v(j = "Subgroup") |>
-  hline(i = which(a3$`Day Range` == "Days 1-13" & seq_len(nrow(a3)) < nrow(a3)),
-        border = fp_border(width = 0.5, color = "grey60")) |>
-  align(j = 3:5, align = "center", part = "all")
-doc <- add_table(doc, ft_a3, "Table A1",
-                 "Test Sensitivity/Specificity Across Observation Windows for Approach 3 ML Models.")
+  "Baseline demographic and health characteristics of participants enrolled during acute infection period in Arm 1 of the VISION Study.")
 
 # ── Tables 6, 7 ─────────────────────────────────────────────────────────────
 a4 <- rd("table6_xgb_app1_top10.csv")
@@ -121,6 +102,16 @@ ft_a6 <- style(ft_a6) |>
 doc <- add_table(doc, ft_a6, "Table 8",
                  "Top 3 Relative Feature Importance from XGBoost for Approach 3.")
 doc <- body_end_section_landscape(doc)
+
+# ── Supplementary: Table A1 (sens/spec), back in portrait ─
+a3 <- rd("tableA1_sens_spec.csv")
+ft_a3 <- style(flextable(a3)) |>
+  merge_v(j = "Subgroup") |>
+  hline(i = which(a3$`Day Range` == "Days 1-13" & seq_len(nrow(a3)) < nrow(a3)),
+        border = fp_border(width = 0.5, color = "grey60")) |>
+  align(j = 3:5, align = "center", part = "all")
+doc <- add_table(doc, ft_a3, "Table A1",
+                 "Test Sensitivity/Specificity Across Observation Windows for Approach 3 ML Models.")
 
 print(doc, target = out)
 message("wrote ", out)

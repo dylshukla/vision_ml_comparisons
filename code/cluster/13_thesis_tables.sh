@@ -1,5 +1,5 @@
 #!/bin/bash
-# Thesis tables/figure numbers (Figure 2; Tables 3, 5, 6, 7, 8, A1).
+# Thesis tables/figure numbers (Tables 4, 5, 6, 7, 8, A1).
 # Reads saved results and fits only (no training). LONGLEAF version.
 #SBATCH --job-name=vis_tables
 #SBATCH --ntasks=1
