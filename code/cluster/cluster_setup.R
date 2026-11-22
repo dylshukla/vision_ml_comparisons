@@ -6,13 +6,13 @@
 # preprocessing -- it only holds paths, the array-task -> (window, config block)
 # mapping, logging, and safe save/skip helpers.
 #
-# LONGLEAF COPY: identical logic to the Sapphire version; only comments and the
+# CLUSTER COPY: identical logic to the earlier secure-server version; only comments and the
 # xgboost install message changed. Array layout and block sizes are unchanged.
 # ══════════════════════════════════════════════════════════════════════════════
 
 # ── Array layout ──────────────────────────────────────────────────────────────
 # Configs per array task. These MUST agree with the --array ranges used at
-# submission (see submit_all.sh / the walkthrough):
+# submission (see submit_all.sh):
 #   LSTM : 7 windows x ceiling(72 / LSTM_BLOCK_SIZE) tasks   (18 -> 4 blocks -> 1-28)
 #   MLP2 : 7 windows x ceiling(96 / MLP_BLOCK_SIZE)  tasks   (24 -> 4 blocks -> 1-28)
 #   MLP1 :             ceiling(96 / MLP1_BLOCK_SIZE) tasks   (24 -> 4 tasks  -> 1-4)
@@ -23,7 +23,7 @@ MLP_BLOCK_SIZE   <- 24L
 MLP1_BLOCK_SIZE  <- 24L
 
 N_WINDOWS        <- 7L
-LSTM_GRID_PRESET <- "full"     # Dylan's choice -- do not change
+LSTM_GRID_PRESET <- "full"     # full grid is used for all reported results -- do not change
 
 # TEST ONLY. Unset on the cluster. When set (e.g. VISION_TEST_MAX_CONFIGS=2) the
 # LSTM/MLP grids are truncated to their first N configs so the pipeline can be
@@ -71,7 +71,7 @@ log_session <- function(script) {
 # ── Package guards ────────────────────────────────────────────────────────────
 # Replaces the Rmd's install.packages("xgboost", version = "1.7.11.1") line:
 # install.packages() ignores `version=`, and batch nodes may have no internet.
-# Installing belongs to the one-time environment setup (see the walkthrough).
+# Installing belongs to the one-time environment setup (setup_cluster_env.sh).
 check_xgboost_version <- function(required = "1.7.11.1") {
   have <- as.character(packageVersion("xgboost"))
   if (have != required) {
@@ -80,7 +80,7 @@ check_xgboost_version <- function(required = "1.7.11.1") {
               " -- continuing ONLY because VISION_ALLOW_XGB_VERSION is set (testing). !!!!")
     } else {
       stop("xgboost ", have, " is installed but the analysis requires ", required,
-           ". Install it once on Longleaf (walkthrough, R package step: ",
+           ". Install it once on the cluster (R package setup step: ",
            "remotes::install_version(\"xgboost\", \"", required, "\") into ",
            "R_LIBS_USER from a login node or interact session), then resubmit.", call. = FALSE)
     }
@@ -145,7 +145,7 @@ is_done <- function(path) {
 need_file <- function(path) {
   if (!file.exists(path)) {
     stop("Required input ", path, " is missing. Run the stage that writes it ",
-         "(see the dependency map in the walkthrough) and resubmit.", call. = FALSE)
+         "(see the stage order in submit_all.sh) and resubmit.", call. = FALSE)
   }
   readRDS(path)
 }

@@ -15,7 +15,15 @@
 # Reads:  rds/processed_sets_lstm.rds, rds/processed_sets_mlp.rds
 # Writes: results/timing_pilot.csv, results/timing_projection.csv (+ the .rds above)
 
-PROJECT_ROOT <- Sys.getenv("VISION_ROOT", "/proj/xihaoli_lab/users/ddshukla/VISION")
+PROJECT_ROOT <- Sys.getenv("VISION_ROOT", unset = NA)
+if (is.na(PROJECT_ROOT)) {
+  if (file.exists("code/cluster/cluster_env.sh")) {
+    PROJECT_ROOT <- getwd()   # run interactively from the project root
+  } else {
+    stop("VISION_ROOT is not set. Run `source code/cluster/cluster_env.sh` ",
+         "or start R from the project root.")
+  }
+}
 setwd(PROJECT_ROOT)
 if (!file.exists(".here")) file.create(".here")
 
@@ -97,7 +105,7 @@ timing <- do.call(rbind, rows)
 write.csv(timing, file.path(DIRS$results, "timing_pilot.csv"), row.names = FALSE)
 print(timing)
 
-# ── Projection (walkthrough §5 explains the formula) ──────────────────────────
+# ── Projection ─────────────────────────────────────────────────────────────────
 # worst observed seconds per config, and an upper bound where every one of the
 # 6 LSTM fits runs to the 100-epoch ceiling
 safety <- 1.5

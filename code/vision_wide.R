@@ -5,13 +5,17 @@ library(stringr)
 library(caret)
 library(pROC)
 
+# XGBoost with hold-out early stopping (custom caret model) + test-set SHAP
+source(here::here("code", "xgb_early_stopping.R"))
+
 
 # ══════════════════════════════════════════════════════════════════════════════
 # Shared split / data-hygiene helpers
 #
-# Added per lstm_approach2_training_evaluation.md §3.5 (stratify every split)
-# and §3.6 (guard against constant / single-level predictor columns, at the
-# outer split AND inside every CV / tuning fold).
+# Section tags used in this file: §3.5 = stratify every split; §3.6 = guard
+# against constant / single-level predictor columns, at the outer split AND
+# inside every CV / tuning fold; §3.1-§3.3 and §3.7 = LSTM grid, early stopping,
+# regularization and threshold-free metrics.
 # ══════════════════════════════════════════════════════════════════════════════
 
 #' Stratified training-row indices
@@ -207,6 +211,71 @@ safe_scale_stats <- function(v, feature = "", verbose = FALSE) {
   list(mean = m, sd = s)
 }
 
+# ══════════════════════════════════════════════════════════════════════════════
+# Shared encoding helpers and the deep-learning scaling list
+# ══════════════════════════════════════════════════════════════════════════════
+
+# Features z-scored inside run_mlp_keras() / run_lstm_model(). Matched by stem:
+# a name matches the column itself (baseline: "vax_number") and its daily
+# columns ("health_cur_d1", "health_cur_d2", ...). Daily columns of one stem
+# share ONE pooled mean/SD (same as the LSTM's across-timestep scaling).
+DL_CONTINUOUS_BASE <- c(
+  "age_derived", "bmi_v2_derived", "weight_v2",
+  "days_since_symptom_onset", "vax_number", "household_numb",
+  "health_cur", "covid_care"
+)
+
+# Approach 3 symptom items (1-4). Must equal the union of SUBGROUPS[[k]]$symptoms
+# in vision_subgroups.R -- checked there with stopifnot(). Stems that are not in
+# a given dataset (e.g. every stem in Approaches 1-2) are silently skipped.
+DL_SYMPTOM_STEMS <- c(
+  "fever", "sob_rest", "sob_activity", "cough", "chills", "headache",
+  "sore_throat", "pain", "weakness", "joint", "fatigue",
+  "nausea", "vomit", "diarrhea",
+  "runny_nose", "taste_none", "smell_none", "ringing", "vision",
+  "concentration", "memory", "dizzy",
+  "tachycardia", "chest_pain", "rash", "tingling"
+)
+
+DL_CONTINUOUS_FEATURES <- c(DL_CONTINUOUS_BASE, DL_SYMPTOM_STEMS)
+
+#' Columns belonging to a feature stem: "x" itself or "x_d<day>".
+#' Anchored, so "pain" does not match "chest_pain_d3".
+stem_columns <- function(feature, cols) {
+  cols[grepl(paste0("^", feature, "(_d\\d+)?$"), cols)]
+}
+
+#' sex_birth: 1 (female) -> 1, 2 (male) -> 0. Call ONCE per data path.
+recode_sex_birth01 <- function(dat) {
+  if (!"sex_birth" %in% names(dat)) return(dat)
+  x   <- suppressWarnings(as.numeric(as.character(dat$sex_birth)))
+  bad <- setdiff(unique(x[!is.na(x)]), c(1, 2))
+  if (length(bad)) {
+    stop("recode_sex_birth01(): sex_birth has values outside {1, 2}: ",
+         paste(bad, collapse = ", "),
+         " -- has it already been recoded?", call. = FALSE)
+  }
+  dat$sex_birth <- ifelse(x == 1, 1, 0)   # NA stays NA
+  dat
+}
+
+#' urban_rural_derived (1 = urban, 2 = suburban, 3 = rural) -> three 0/1
+#' columns urban_rural_derived1, urban_rural_derived2, urban_rural_derived3.
+#' Fixed levels, so all three columns exist in every split even if a level is
+#' absent; drop_constant_cols() later removes any that are constant in training.
+onehot_urban_rural <- function(dat) {
+  if (!"urban_rural_derived" %in% names(dat)) return(dat)
+  x <- suppressWarnings(as.numeric(as.character(dat$urban_rural_derived)))
+  if (anyNA(x)) stop("onehot_urban_rural(): NA in urban_rural_derived ",
+                     "(model.matrix would drop those rows)", call. = FALSE)
+  if (!all(x %in% 1:3)) stop("onehot_urban_rural(): values outside 1-3: ",
+                             paste(setdiff(unique(x), 1:3), collapse = ", "),
+                             call. = FALSE)
+  dat$urban_rural_derived <- factor(x, levels = 1:3)
+  dummies <- model.matrix(~ urban_rural_derived - 1, data = dat)
+  cbind(dat[, names(dat) != "urban_rural_derived", drop = FALSE], dummies)
+}
+
 
 # wide format dataset for lstm structure
 prepare_lstm_wide <- function(
@@ -234,6 +303,10 @@ prepare_lstm_wide <- function(
   dummies <- model.matrix(~ race_ethn_derived - 1, data = baseline_df)
   ### bind back to original data (and optionally drop the original)
   baseline_df <- cbind(baseline_df[ , !(names(baseline_df) %in% "race_ethn_derived")], dummies)
+  
+  ## urban_rural_derived -> one-hot (all 3 levels); sex_birth -> 1 female / 0 male
+  baseline_df <- onehot_urban_rural(baseline_df)
+  baseline_df <- recode_sex_birth01(baseline_df)
   
   baseline_df <- baseline_df %>%
     mutate(prior_infection_sim_derived = case_when(
@@ -428,13 +501,15 @@ preprocess_traditional <- function(df, seed = 6174, target_col = "sym_yn_d14",
   # helper for dataset transformations to apply to train and test
   transform_one <- function(dat) {
     
+    dat <- recode_sex_birth01(dat)   # 1 = female, 0 = male; factored below
+    
     dat <- dat %>%
       mutate(across(
         c(
           contains("pre_health"),
           vax_yn, covid_symp_v2,
           current_smoke_vape_derived, former_smoke_vape_derived,
-          hosp, urban_rural_derived,
+          hosp,
           prior_infection_sim_derived, prevention_yn,
           covid_symp2_v2___1:covid_symp2_v2___15,
           treat_yn, sex_birth
@@ -453,6 +528,8 @@ preprocess_traditional <- function(df, seed = 6174, target_col = "sym_yn_d14",
     dummies <- model.matrix(~ race_ethn_derived - 1, data = dat)
     dat <- cbind(dat[ , !(names(dat) %in% "race_ethn_derived")], dummies)
     
+    dat <- onehot_urban_rural(dat)   # all three urbanicity levels as 0/1 columns
+    
     # ordinal variables
     lvls_health_cur <- c("Poor","Fair","Good","Very Good","Excellent")
     dat <- dat %>%
@@ -468,23 +545,7 @@ preprocess_traditional <- function(df, seed = 6174, target_col = "sym_yn_d14",
       ordered = TRUE
     )
     
-    # binning vax_number and household_numb
-    dat <- dat %>%
-      mutate(
-        vax_number = case_when(
-          vax_number <= 3 ~ "1-3",
-          vax_number <= 6 & vax_number > 3 ~ "4-6",
-          vax_number >= 7 ~ "7+"
-        ),
-        household_numb = case_when(
-          household_numb <= 1 ~ "Alone",
-          household_numb == 2 ~ "2",
-          household_numb >= 3 ~ "3+"
-        )
-      )
-    
-    dat$vax_number <- factor(dat$vax_number, levels = c("1-3","4-6","7+"), ordered = TRUE)
-    dat$household_numb <- factor(dat$household_numb, levels = c("Alone","2","3+"), ordered = TRUE)
+    # vax_number and household_numb keep their raw counts (no binning)
     
     # target
     dat$sym_yn_d14 <- factor(dat$sym_yn_d14, levels = c(0,1), labels = c("No","Yes"))
@@ -539,16 +600,17 @@ preprocess_traditional <- function(df, seed = 6174, target_col = "sym_yn_d14",
 # Specifically, relative to preprocess_traditional():
 #   * no as.factor() calls on any binary/indicator variable
 #   * health_cur and covid_care keep their raw numeric codes (1-5 and 1-4);
-#     they are NOT releveled into text-labelled ordered factors
-#   * vax_number and household_numb keep their raw counts; they are NOT binned
-#     into "1-3"/"4-6"/"7+" or "Alone"/"2"/"3+"
+#     they are NOT releveled into text-labelled ordered factors; they are
+#     z-scored at fit time inside run_mlp_keras() (DL_CONTINUOUS_FEATURES)
 #   * the target sym_yn_d14 stays plain numeric 0/1; it is NOT relabelled
 #     "No"/"Yes"
 #
 # This removes the need for run_mlp_keras()'s coerce_to_numeric() fallback to
 # reconstruct original codes from factor labels (which was only correct by
-# coincidence for health_cur/covid_care, and was impossible for the binned
-# vax_number/household_numb).
+# coincidence for health_cur/covid_care).
+#
+# vax_number and household_numb are raw counts on every path (classical, MLP
+# and LSTM); neither is binned anywhere.
 #
 # preprocess_traditional() consumes the same stratified split, so elastic net,
 # random forest and XGBoost still see exactly the same participants as the MLP
@@ -611,7 +673,10 @@ preprocess_mlp <- function(df, seed = 6174, target_col = "sym_yn_d14",
 #'      prepare_lstm_wide(). This is label cleanup of a 2-level variable (the
 #'      column arrives as character in the traditional wide data), not a
 #'      modelling choice;
-#'   3. a defensive check that nothing else is left as character/factor.
+#'   3. one-hot encoding of urban_rural_derived (all three levels) and the
+#'      sex_birth recode (1 = female, 0 = male), with the same helpers as the
+#'      classical and LSTM paths (onehot_urban_rural(), recode_sex_birth01());
+#'   4. a defensive check that nothing else is left as character/factor.
 #'
 #' It deliberately does NOT factor, relevel, bin, or relabel anything else.
 transform_one_mlp <- function(dat, warn_non_numeric = TRUE) {
@@ -629,6 +694,12 @@ transform_one_mlp <- function(dat, warn_non_numeric = TRUE) {
   dummies <- model.matrix(~ race_ethn_derived - 1, data = dat)
   dat <- cbind(dat[ , !(names(dat) %in% "race_ethn_derived")], dummies)
   
+  ## urban_rural_derived: unordered 3-level -> one-hot, same helper as classical
+  dat <- onehot_urban_rural(dat)
+  
+  ## sex_birth: 1 (female) -> 1, 2 (male) -> 0, same recode as classical
+  dat <- recode_sex_birth01(dat)
+  
   ## 2-level text variable -> 0/1, same recode prepare_lstm_wide() applies
   if ("prior_infection_sim_derived" %in% names(dat) &&
       !is.numeric(dat$prior_infection_sim_derived)) {
@@ -642,10 +713,9 @@ transform_one_mlp <- function(dat, warn_non_numeric = TRUE) {
   
   # NOTE (deliberate omissions -- see preprocess_mlp() header):
   #   * no as.factor() on vax_yn, covid_symp_v2, current/former_smoke_vape_derived,
-  #     hosp, urban_rural_derived, prevention_yn, covid_symp2_v2___1:15,
-  #     treat_yn, sex_birth, pre_health*
+  #     hosp, prevention_yn, covid_symp2_v2___1:15, treat_yn, pre_health*
+  #   * urban_rural_derived is one-hot encoded and sex_birth recoded to 0/1 (shared helpers)
   #   * no releveling of health_cur / covid_care
-  #   * no binning of vax_number / household_numb
   #   * no factoring of the target sym_yn_d14
   
   ## Defensive check. Removing the as.factor() calls above means columns that
@@ -875,7 +945,7 @@ tune_threshold_youden <- function(obs, prob) {
 
 #' Build and Train LSTM Model for Longitudinal Health Data
 #'
-#' Revised per lstm_approach2_training_evaluation.md:
+#' Revisions:
 #'   §3.1 stacked layers (`n_layers`) and a tunable width (`lstm_units`)
 #'   §3.2 early stopping on a stratified validation split, with a high epoch
 #'        ceiling instead of a hard-coded 15 epochs
@@ -890,7 +960,6 @@ tune_threshold_youden <- function(obs, prob) {
 #' generate_lstm_config_grid(), and the baseline / demo runs already used 1
 #' layer. The `n_layers` argument is retained (default 1) so the stacking code
 #' path remains available, but nothing in the pipeline passes n_layers > 1.
-#' See claude/lstm_single_layer_change_summary.md.
 #'
 #' Defaults now describe the TUNED regime (epochs = 100 + early stopping). The
 #' original untuned configuration is reproduced exactly with
@@ -903,7 +972,7 @@ tune_threshold_youden <- function(obs, prob) {
 #' @param test_data Test dataset in wide format
 #' @param timesteps Number of days to include (e.g., 7 for days 1-7, 13 for days 1-13)
 #' @param target_col Name of the target column (default: "sym_yn_d14")
-#' @param continuous_features Vector of continuous feature names to scale
+#' @param continuous_features Feature stems to z-score (pooled across timesteps); default DL_CONTINUOUS_FEATURES.
 #' @param lstm_units Number of LSTM units per layer (default: 8)
 #' @param n_layers Number of stacked LSTM layers; all but the last use
 #'   return_sequences = TRUE (default: 1; the pipeline only uses 1)
@@ -933,7 +1002,7 @@ run_lstm_model <- function(train_data,
                            test_data,
                            timesteps,
                            target_col = "sym_yn_d14",
-                           continuous_features = c("age_derived", "bmi_v2_derived", "weight_v2"),
+                           continuous_features = DL_CONTINUOUS_FEATURES,
                            lstm_units = 8,
                            n_layers = 1,
                            dropout = 0,
@@ -992,10 +1061,13 @@ run_lstm_model <- function(train_data,
   if (verbose) cat("Scaling continuous features...\n")
   
   present <- intersect(continuous_features, feature_names)
-  if (length(present) != length(continuous_features)) {
-    missing_feats <- setdiff(continuous_features, feature_names)
-    warning("Not all continuous features found in training data: ",
-            paste(missing_feats, collapse = ", "), call. = FALSE)
+  # symptom stems are legitimately absent outside Approach 3, and features
+  # dropped as constant are expected to be missing; only warn about the rest
+  missing_base <- setdiff(intersect(continuous_features, DL_CONTINUOUS_BASE),
+                          c(feature_names, dropped_features))
+  if (length(missing_base)) {
+    warning("Continuous base feature(s) not found in training data: ",
+            paste(missing_base, collapse = ", "), call. = FALSE)
   }
   
   means_train <- setNames(rep(NA_real_, length(present)), present)
@@ -1335,7 +1407,59 @@ combined_summary <- function(data, lev = NULL, model = NULL) {
   )
 }
 
-evaluate_models_across_windows <- function(processed_sets, seed = 6174) {
+#' Tuning grids for the classical models -- the single definition used by
+#' Approaches 1, 2 and 3 (vision_model.Rmd, evaluate_models_across_windows(),
+#' 06a_approach1_classical.R), so the grids cannot drift apart.
+#'
+#'   enet      alpha x 50 log-spaced lambda (1e-4 to 1)   = 7 x 50 = 350
+#'   rf        mtry (randomForest, method = "rf")          = 5
+#'   rf_ranger mtry with splitrule = "gini" and min.node.size = 1 fixed
+#'             (ranger, Approach 1); min.node.size = 1 matches the
+#'             randomForest classification default used by method = "rf"
+#'   xgb       full factorial, rounds chosen by early stopping = 1,296
+#'   rf_num_trees  trees per random forest (fixed, not tuned)
+#'
+#' TEST ONLY: when the environment variable VISION_TEST_MAX_CONFIGS is set, each
+#' grid is thinned to at most that many evenly spaced rows (same switch the
+#' cluster scripts use to truncate the neural grids). Never set it for results.
+classical_grids <- function() {
+  rf <- expand.grid(mtry = c(6, 8, 10, 12, 14))
+  grids <- list(
+    enet = expand.grid(
+      alpha  = c(0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 1.0),
+      lambda = exp(seq(log(1e-4), log(1), length = 50))
+    ),
+    rf        = rf,
+    rf_ranger = expand.grid(mtry = rf$mtry, splitrule = "gini", min.node.size = 1,
+                            stringsAsFactors = FALSE),
+    xgb       = xgb_es_grid(),
+    rf_num_trees = 1000
+  )
+  n_max <- suppressWarnings(as.integer(Sys.getenv("VISION_TEST_MAX_CONFIGS", "")))
+  if (!is.na(n_max)) {
+    thin <- function(g) if (nrow(g) <= n_max) g else
+      g[unique(round(seq(1, nrow(g), length.out = n_max))), , drop = FALSE]
+    for (k in c("enet", "rf", "rf_ranger", "xgb")) grids[[k]] <- thin(grids[[k]])
+    message("!!!! VISION_TEST_MAX_CONFIGS = ", n_max,
+            " -- classical grids THINNED. Test mode only; never use for results. !!!!")
+  }
+  grids
+}
+
+#' Drop mtry values larger than the number of model-matrix predictors
+cap_mtry_grid <- function(grid, formula, data, label = "") {
+  p <- ncol(model.matrix(formula, data = data)) - 1L
+  keep <- grid$mtry <= p
+  if (!all(keep)) {
+    message(sprintf("  [mtry%s] %d predictor(s): mtry %s removed from the grid",
+                    if (nzchar(label)) paste0(" ", label) else "", p,
+                    paste(grid$mtry[!keep], collapse = ", ")))
+  }
+  grid[keep, , drop = FALSE]
+}
+
+evaluate_models_across_windows <- function(processed_sets, seed = 6174,
+                                           grids = classical_grids()) {
   
   ctrl <- trainControl(
     method          = "cv",
@@ -1344,22 +1468,9 @@ evaluate_models_across_windows <- function(processed_sets, seed = 6174) {
     summaryFunction = combined_summary
   )
   
-  enet_grid <- expand.grid(
-    alpha  = c(0.1, 0.25, 0.5, 0.75, 0.9, 1.0),
-    lambda = exp(seq(log(1e-4), log(1), length = 50))
-  )
-  
-  rf_grid <- expand.grid(mtry = c(8, 10, 12))
-  
-  xgb_grid <- expand.grid(
-    nrounds          = c(100, 200),
-    max_depth        = c(3, 6),
-    eta              = c(0.025, 0.05, 0.1),
-    gamma            = 0,
-    colsample_bytree = c(0.7, 1.0),
-    min_child_weight = 1,
-    subsample        = c(0.8, 1.0)
-  )
+  enet_grid <- grids$enet
+  xgb_grid  <- grids$xgb
+  xgb_es    <- make_xgb_es_model()
   
   results      <- list()
   summary_table <- data.frame()
@@ -1416,6 +1527,7 @@ evaluate_models_across_windows <- function(processed_sets, seed = 6174) {
     enet_cv_acc_se   <- sd(enet_cv$Accuracy) / sqrt(nrow(enet_cv))
     
     ## RANDOM FOREST
+    rf_grid <- cap_mtry_grid(grids$rf, sym_yn_d14 ~ . - id, train_dat, label = nm)
     rf_model <- train(
       sym_yn_d14 ~ . - id,
       data      = train_dat,
@@ -1423,8 +1535,14 @@ evaluate_models_across_windows <- function(processed_sets, seed = 6174) {
       trControl = ctrl,
       tuneGrid  = rf_grid,
       metric    = "ROC",
-      ntree     = 2000
+      ntree     = grids$rf_num_trees
     )
+    # out-of-bag error of the final forest at half and at all of the trees, to
+    # check that it has levelled off by the final tree count
+    rf_err   <- rf_model$finalModel$err.rate[, "OOB"]
+    rf_oob   <- c(n_trees = length(rf_err),
+                  oob_half = unname(rf_err[ceiling(length(rf_err) / 2)]),
+                  oob_final = unname(rf_err[length(rf_err)]))
     
     rf_probs    <- predict(rf_model, newdata = test_dat, type = "prob")[, "Yes"]
     rf_pred     <- predict(rf_model, newdata = test_dat)
@@ -1439,16 +1557,24 @@ evaluate_models_across_windows <- function(processed_sets, seed = 6174) {
     rf_cv_acc_mean <- mean(rf_cv$Accuracy)
     rf_cv_acc_se   <- sd(rf_cv$Accuracy) / sqrt(nrow(rf_cv))
     
-    ## XGBOOST
+    ## XGBOOST (hold-out early stopping inside every fit; see xgb_early_stopping.R)
     xgb_model <- train(
       sym_yn_d14 ~ . - id,
       data      = train_dat,
-      method    = "xgbTree",
+      method    = xgb_es,
       trControl = ctrl,
       tuneGrid  = xgb_grid,
       metric    = "ROC",
       verbosity = 0
     )
+    xgb_best_it <- xgb_best_iter(xgb_model)
+    # test-set SHAP (log-odds) for the selected model; a failed check is kept
+    # with the results instead of discarding the fitted models
+    xgb_shap <- tryCatch(xgb_shap_test(xgb_model, test_dat),
+                         error = function(e) {
+                           message("  SHAP check FAILED for ", nm, ": ", conditionMessage(e))
+                           list(error = conditionMessage(e))
+                         })
     
     xgb_probs    <- predict(xgb_model, newdata = test_dat, type = "prob")[, "Yes"]
     xgb_pred     <- predict(xgb_model, newdata = test_dat)
@@ -1486,6 +1612,7 @@ evaluate_models_across_windows <- function(processed_sets, seed = 6174) {
         auc_se    = sqrt(rf_auc_var),
         roc       = rf_roc,
         acc_boot  = rf_acc_boot,
+        oob       = rf_oob,
         cv_auc_mean = rf_cv_auc_mean,
         cv_auc_se   = rf_cv_auc_se,
         cv_acc_mean = rf_cv_acc_mean,
@@ -1499,6 +1626,8 @@ evaluate_models_across_windows <- function(processed_sets, seed = 6174) {
         auc_se    = sqrt(xgb_auc_var),
         roc       = xgb_roc,
         varimp    = varImp(xgb_model),
+        best_iter = xgb_best_it,
+        shap      = xgb_shap,
         acc_boot  = xgb_acc_boot,
         cv_auc_mean = xgb_cv_auc_mean,
         cv_auc_se   = xgb_cv_auc_se,
@@ -1521,7 +1650,8 @@ evaluate_models_across_windows <- function(processed_sets, seed = 6174) {
         CV_Accuracy  = enet_cv_acc_mean,
         CV_Accuracy_SE = enet_cv_acc_se,
         Sensitivity  = enet_cm$byClass["Sensitivity"],
-        Specificity  = enet_cm$byClass["Specificity"]
+        Specificity  = enet_cm$byClass["Specificity"],
+        Best_Iter    = NA_integer_
       ),
       data.frame(
         window       = nm,
@@ -1535,7 +1665,8 @@ evaluate_models_across_windows <- function(processed_sets, seed = 6174) {
         CV_Accuracy  = rf_cv_acc_mean,
         CV_Accuracy_SE = rf_cv_acc_se,
         Sensitivity  = rf_cm$byClass["Sensitivity"],
-        Specificity  = rf_cm$byClass["Specificity"]
+        Specificity  = rf_cm$byClass["Specificity"],
+        Best_Iter    = NA_integer_
       ),
       data.frame(
         window       = nm,
@@ -1549,7 +1680,8 @@ evaluate_models_across_windows <- function(processed_sets, seed = 6174) {
         CV_Accuracy  = xgb_cv_acc_mean,
         CV_Accuracy_SE = xgb_cv_acc_se,
         Sensitivity  = xgb_cm$byClass["Sensitivity"],
-        Specificity  = xgb_cm$byClass["Specificity"]
+        Specificity  = xgb_cm$byClass["Specificity"],
+        Best_Iter    = xgb_best_it
       )
     )
   }
@@ -1727,8 +1859,7 @@ run_lstm_single <- function(train_data,
 # to choose a configuration, matching how caret::trainControl() tunes the
 # classical models.
 #
-# SINGLE-LAYER ONLY: the 2-layer stacked arm has been removed from every preset
-# (n_layers = 1). See claude/lstm_single_layer_change_summary.md.
+# SINGLE-LAYER ONLY: single LSTM layer (n_layers = 1) for all configurations.
 # ══════════════════════════════════════════════════════════════════════════════
 
 #' LSTM configuration grid
@@ -2121,7 +2252,7 @@ coerce_target_to_binary <- function(x, target_col = "target") {
 run_mlp_keras <- function(train_data, test_data, n_hidden_layers = 1,
                           hidden_units_config = "equal_8", decay = 0.01,
                           epochs = 10, batch_size = 32, target_col = "sym_yn_d14",
-                          continuous_features = c("age_derived", "bmi_v2_derived", "weight_v2"),
+                          continuous_features = DL_CONTINUOUS_FEATURES,
                           validation_split = 0.2, drop_constant = TRUE,
                           seed = 6174, verbose = TRUE) {
   
@@ -2159,46 +2290,39 @@ run_mlp_keras <- function(train_data, test_data, n_hidden_layers = 1,
   train_data_scaled <- train_data
   test_data_scaled  <- test_data
   
-  # Coerce continuous_features to numeric BEFORE computing scaling statistics.
-  # These columns can arrive as character or factor (e.g. straight from
-  # read.csv(), or after upstream mutate()/as.factor() calls), and mean()/sd()
-  # on a non-numeric vector throws "non-numeric argument to a mathematical
-  # function" -- this was the source of the error when building
-  # results_table_mlp_keras_app2. Coercing defensively here, with an explicit
-  # check, converts a silent/fatal failure into either a clean numeric column
-  # or an informative error naming the offending column.
-  for (col in continuous_features) {
-    if (col %in% names(train_data_scaled) && !is.numeric(train_data_scaled[[col]])) {
-      train_data_scaled[[col]] <- suppressWarnings(as.numeric(as.character(train_data_scaled[[col]])))
-    }
-    if (col %in% names(test_data_scaled) && !is.numeric(test_data_scaled[[col]])) {
-      test_data_scaled[[col]] <- suppressWarnings(as.numeric(as.character(test_data_scaled[[col]])))
-    }
-    if (col %in% names(train_data_scaled) && all(is.na(train_data_scaled[[col]]))) {
-      stop(sprintf(
-        "continuous_features column '%s' could not be coerced to numeric (all NA after as.numeric). Check upstream data typing.",
-        col
-      ))
-    }
-  }
-  
-  # §3.6 scaling guard: a continuous feature that is constant within this
-  # training split has SD 0, and dividing by it fills the design matrix with
-  # Inf/NaN. safe_scale_stats() substitutes SD = 1, leaving the column centred
-  # but unscaled instead of breaking the fit.
+  # Scale continuous features using TRAIN stats only (no leakage). Each entry of
+  # continuous_features is a stem: baseline columns match exactly, daily columns
+  # (<stem>_d<day>) are pooled so all days share one mean/SD -- the same
+  # convention the LSTM uses across timesteps. Columns are coerced to numeric
+  # first (they can arrive as character/factor), and safe_scale_stats() guards
+  # against a zero SD in this training split.
   scale_means <- setNames(rep(NA_real_, length(continuous_features)), continuous_features)
   scale_sds   <- setNames(rep(NA_real_, length(continuous_features)), continuous_features)
+  scale_cols  <- setNames(vector("list", length(continuous_features)), continuous_features)
   
-  for (col in continuous_features) {
-    if (col %in% names(train_data_scaled)) {
-      st <- safe_scale_stats(train_data_scaled[[col]], feature = col, verbose = verbose)
-      scale_means[col] <- st$mean
-      scale_sds[col]   <- st$sd
-      
+  for (feat in continuous_features) {
+    cols <- stem_columns(feat, names(train_data_scaled))
+    if (length(cols) == 0) next          # absent (other approach) or dropped as constant
+    
+    for (col in cols) {
+      if (!is.numeric(train_data_scaled[[col]]))
+        train_data_scaled[[col]] <- suppressWarnings(as.numeric(as.character(train_data_scaled[[col]])))
+      if (col %in% names(test_data_scaled) && !is.numeric(test_data_scaled[[col]]))
+        test_data_scaled[[col]] <- suppressWarnings(as.numeric(as.character(test_data_scaled[[col]])))
+      if (all(is.na(train_data_scaled[[col]])))
+        stop(sprintf("continuous feature column '%s' is all NA after as.numeric(); check upstream typing.", col))
+    }
+    
+    st <- safe_scale_stats(unlist(train_data_scaled[cols], use.names = FALSE),
+                           feature = feat, verbose = verbose)
+    scale_means[feat] <- st$mean
+    scale_sds[feat]   <- st$sd
+    scale_cols[[feat]] <- cols
+    
+    for (col in cols) {
       train_data_scaled[[col]] <- (train_data_scaled[[col]] - st$mean) / st$sd
-      if (col %in% names(test_data_scaled)) {
+      if (col %in% names(test_data_scaled))
         test_data_scaled[[col]] <- (test_data_scaled[[col]] - st$mean) / st$sd
-      }
     }
   }
   
@@ -2305,7 +2429,7 @@ run_mlp_keras <- function(train_data, test_data, n_hidden_layers = 1,
     feature_names = predictor_names,
     dropped_cols  = dropped_cols,
     scaling_params = list(means = scale_means, sds = scale_sds,
-                          features = continuous_features),
+                          features = continuous_features, columns = scale_cols),
     architecture = list(n_hidden_layers = n_hidden_layers,
                         hidden_units = hidden_units,
                         hidden_units_config = hidden_units_config,

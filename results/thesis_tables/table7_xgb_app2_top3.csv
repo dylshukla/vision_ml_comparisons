@@ -1,0 +1,22 @@
+"Observation Window","Top 3 Predictors by Relative Feature Importance (%)"
+"Days 1-7","1. return to pre-COVID health, day 7 (yes) (100.0)
+2. return to pre-COVID health, day 6 (yes) (42.6)
+3. general physical health, day 7, linear (28.8)"
+"Days 1-8","1. return to pre-COVID health, day 8 (yes) (100.0)
+2. return to pre-COVID health, day 6 (yes) (31.5)
+3. general physical health, day 8, linear (25.2)"
+"Days 1-9","1. return to pre-COVID health, day 9 (yes) (100.0)
+2. return to pre-COVID health, day 8 (yes) (56.0)
+3. general physical health, day 9, linear (13.5)"
+"Days 1-10","1. return to pre-COVID health, day 10 (yes) (100.0)
+2. return to pre-COVID health, day 9 (yes) (24.2)
+3. return to pre-COVID health, day 8 (yes) (7.8)"
+"Days 1-11","1. return to pre-COVID health, day 11 (yes) (100.0)
+2. return to pre-COVID health, day 10 (yes) (36.0)
+3. return to pre-COVID health, day 9 (yes) (21.1)"
+"Days 1-12","1. return to pre-COVID health, day 11 (yes) (100.0)
+2. return to pre-COVID health, day 12 (yes) (78.0)
+3. return to pre-COVID health, day 10 (yes) (26.9)"
+"Days 1-13","1. return to pre-COVID health, day 13 (yes) (100.0)
+2. return to pre-COVID health, day 11 (yes) (9.2)
+3. general physical health, day 13, linear (5.9)"

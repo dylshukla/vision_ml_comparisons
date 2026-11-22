@@ -1,23 +1,23 @@
 #!/bin/bash
 # Timing pilot (4 LSTM + 4 MLP full-grid configs on window 7) -> results/timing_*.csv.
-# LONGLEAF version.
+# Cluster version.
 #SBATCH --job-name=vis_pilt
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=8g
 #SBATCH --time=1-00:00:00
-#SBATCH --mail-user=ddshukla@unc.edu
+##SBATCH --mail-user=<your-email>   # disabled: #SBATCH lines cannot expand variables. To enable, set VISION_MAIL in cluster_env.local.sh and submit via submit_all.sh, or put your address here and delete one '#'.
 #SBATCH --mail-type=END
 #SBATCH --output=slurm_out/%x-%j.out
-## No --partition line: Longleaf's default is `general` (RC: omit -p for general;
+## No --partition line: the cluster's default is `general` (RC: omit -p for general;
 ## max runtime 11 days). --mem and --time are required in practice -- RC's
 ## examples always set both. The --time above is a PLACEHOLDER upper bound:
 ## for 03/04/06b reset it from results/timing_projection.csv; for the others
-## trim it from `seff` after a run (walkthrough, timing step).
+## trim it from `seff` after a run.
 
 # Submit from the project root: sbatch code/cluster/02_timing_pilot.sh
 if [ ! -f code/cluster/cluster_env.sh ]; then
-  echo "ERROR: submit from the VISION project root (cd /proj/xihaoli_lab/users/ddshukla/VISION)"; exit 1
+  echo "ERROR: submit from the VISION project root (the directory set as VISION_ROOT in code/cluster/cluster_env.sh)"; exit 1
 fi
 source code/cluster/cluster_env.sh || exit 1
 cd "$VISION_ROOT" || exit 1

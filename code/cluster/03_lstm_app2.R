@@ -15,7 +15,15 @@
 # Writes: rds/lstm_app2/w<w>_c<ii>.rds  (list: window, config_index, config_name,
 #         timesteps, seconds, result)
 
-PROJECT_ROOT <- Sys.getenv("VISION_ROOT", "/proj/xihaoli_lab/users/ddshukla/VISION")
+PROJECT_ROOT <- Sys.getenv("VISION_ROOT", unset = NA)
+if (is.na(PROJECT_ROOT)) {
+  if (file.exists("code/cluster/cluster_env.sh")) {
+    PROJECT_ROOT <- getwd()   # run interactively from the project root
+  } else {
+    stop("VISION_ROOT is not set. Run `source code/cluster/cluster_env.sh` ",
+         "or start R from the project root.")
+  }
+}
 setwd(PROJECT_ROOT)
 if (!file.exists(".here")) file.create(".here")
 

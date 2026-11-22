@@ -1,7 +1,6 @@
 # deidentify_vision_cluster.R
-#
-# Sapphire (UNC BIOS cluster) version of deidentify_vision_local.R.
-# The de-identification rules are unchanged:
+# script for obtaining de-identified VISION datasets for cluster computing
+# de-identification rules:
 #   1. No study PIDs: `id` (REDCap Record ID) is replaced by a random 1..N,
 #      the same new ID in both files. Seed 6174, matching the analysis files.
 #      The original .sas7bdat files are only read.
@@ -10,26 +9,6 @@
 #      like dates.
 #   3. Removed from base_dat: zipcode_derived and the 12 free-text fields.
 #   4. Variables not listed in the data dictionaries are dropped.
-#
-# What changed for the cluster:
-#   - All paths are absolute, built from VISION_ROOT
-#     (default /home/groups/projects/cfar_intern/dylan_shukla/VISION). Scripts
-#     run as batch jobs, so they no longer depend on the working directory.
-#   - The personal R library (~/my_r_lib in your home directory, or
-#     VISION_R_LIB) is added to .libPaths() before haven/readxl are loaded,
-#     so it works under `Rscript --vanilla`.
-#   - A crosswalk (original_id -> new_id) is saved to
-#     VISION_ROOT/crosswalk/vision_id_crosswalk.csv. It is kept in its own
-#     folder, away from the de-identified CSVs, and must never be copied off
-#     the cluster with them. On a re-run, the script checks that the new
-#     mapping matches the saved crosswalk and stops if it doesn't, rather than
-#     silently overwriting it.
-#   - De-identified CSVs go to VISION_ROOT/data/deidentified/.
-#   - Nothing is written until every verification check has passed.
-#
-# Inputs  (VISION_ROOT/data): base_dat.sas7bdat,
-#         final_acute_dataset_deliverable.sas7bdat, and the two VISION
-#         variable-dictionary .xlsx files
 # Outputs (VISION_ROOT/data/deidentified): base_dat_deidentified.csv,
 #         final_acute_dataset_deliverable_deidentified.csv,
 #         deid_plan_base.csv / deid_plan_acute.csv (variable names only)
@@ -39,7 +18,7 @@
 #   srun Rscript --vanilla code/deidentify_vision_cluster.R
 
 # ---- settings ---------------------------------------------------------------
-root       <- Sys.getenv("VISION_ROOT", "/home/groups/projects/cfar_intern/dylan_shukla/VISION")
+root       <- Sys.getenv("VISION_ROOT", ".")
 data_dir   <- file.path(root, "data")
 dict_dir   <- file.path(root, "data")
 out_dir    <- file.path(root, "data", "deidentified")

@@ -1,21 +1,21 @@
 #!/bin/bash
-# Elastic net / RF (ntree=2000) / XGBoost, Approach 3. Array 1-35 = 5 subgroups x 7 windows (one cell per task). App 2 took ~6 min per window on the full cohort.
-# LONGLEAF version (Approach 3).
+# Elastic net / RF (1000 trees) / XGBoost (early stopping), Approach 3. Array 1-35 = 5 subgroups x 7 windows (one cell per task).
+# Cluster version (Approach 3).
 #SBATCH --job-name=vis_cls3
 #SBATCH --array=1-35
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
 #SBATCH --mem=16g
-#SBATCH --time=12:00:00
-#SBATCH --mail-user=ddshukla@unc.edu
+#SBATCH --time=1-00:00:00
+##SBATCH --mail-user=<your-email>   # disabled: #SBATCH lines cannot expand variables. To enable, set VISION_MAIL in cluster_env.local.sh and submit via submit_all.sh, or put your address here and delete one '#'.
 #SBATCH --mail-type=FAIL
 #SBATCH --output=slurm_out/%x-%A_%a.out
-## No --partition line: Longleaf's default is `general`. --time is set from the
+## No --partition line: the cluster's default is `general`. --time is set from the
 ## Approach 2 run (results/timing_all.csv); trim from `seff` after the first run.
 
 # Submit from the project root: sbatch code/cluster/09_classical_app3.sh
 if [ ! -f code/cluster/cluster_env.sh ]; then
-  echo "ERROR: submit from the VISION project root (cd /proj/xihaoli_lab/users/ddshukla/VISION)"; exit 1
+  echo "ERROR: submit from the VISION project root (the directory set as VISION_ROOT in code/cluster/cluster_env.sh)"; exit 1
 fi
 source code/cluster/cluster_env.sh || exit 1
 cd "$VISION_ROOT" || exit 1

@@ -15,3 +15,7 @@ documents/
 archive/
 .DS_Store
 logs/
+
+# Cluster setup information
+code/cluster/cluster_env.local.sh
+code/cluster/cluster_env.local.example.sh

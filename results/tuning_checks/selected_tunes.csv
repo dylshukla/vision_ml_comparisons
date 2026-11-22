@@ -1,0 +1,130 @@
+"approach","subgroup","window","model","selected","at_edge","mtry_values_tuned","n_trees","oob_final","best_iter","oob_half"
+"Approach 1",,"Day 1","Elastic Net","alpha=0.1; lambda=0.04941713","",,,,,
+"Approach 1",,"Day 1","Random Forest","mtry=10; min.node.size=1","","6,8,10,12,14",1000,0.227416378929873,,
+"Approach 1",,"Day 1","XGBoost","eta=0.1; max_depth=2; gamma=5; colsample_bytree=1; min_child_weight=10; subsample=0.6","eta, max_depth, gamma, colsample_bytree, min_child_weight, subsample",,,,51,
+"Approach 2",,"Days 1-7","Elastic Net","alpha=0.25; lambda=0.04094915","",,,,,
+"Approach 2",,"Days 1-7","Random Forest","mtry=14","mtry","6,8,10,12,14",1000,0.305348679756263,,0.303994583615437
+"Approach 2",,"Days 1-7","XGBoost","eta=0.1; max_depth=4; gamma=5; colsample_bytree=0.5; min_child_weight=10; subsample=1","eta, gamma, colsample_bytree, min_child_weight, subsample",,,,13,
+"Approach 2",,"Days 1-8","Elastic Net","alpha=0.25; lambda=0.05963623","",,,,,
+"Approach 2",,"Days 1-8","Random Forest","mtry=10","","6,8,10,12,14",1000,0.297812279463656,,0.294989414255469
+"Approach 2",,"Days 1-8","XGBoost","eta=0.03; max_depth=3; gamma=0; colsample_bytree=0.5; min_child_weight=1; subsample=1","gamma, colsample_bytree, min_child_weight, subsample",,,,3,
+"Approach 2",,"Days 1-9","Elastic Net","alpha=0.25; lambda=0.08685114","",,,,,
+"Approach 2",,"Days 1-9","Random Forest","mtry=10","","6,8,10,12,14",1000,0.289262235208181,,0.288531775018261
+"Approach 2",,"Days 1-9","XGBoost","eta=0.05; max_depth=2; gamma=1; colsample_bytree=0.5; min_child_weight=10; subsample=0.6","max_depth, colsample_bytree, min_child_weight, subsample",,,,17,
+"Approach 2",,"Days 1-10","Elastic Net","alpha=0.5; lambda=0.05963623","",,,,,
+"Approach 2",,"Days 1-10","Random Forest","mtry=12","","6,8,10,12,14",1000,0.258921791951405,,0.261958997722096
+"Approach 2",,"Days 1-10","XGBoost","eta=0.05; max_depth=3; gamma=0; colsample_bytree=0.5; min_child_weight=1; subsample=1","gamma, colsample_bytree, min_child_weight, subsample",,,,12,
+"Approach 2",,"Days 1-11","Elastic Net","alpha=0.1; lambda=0.1264855","",,,,,
+"Approach 2",,"Days 1-11","Random Forest","mtry=6","mtry","6,8,10,12,14",1000,0.218553459119497,,0.22248427672956
+"Approach 2",,"Days 1-11","XGBoost","eta=0.05; max_depth=3; gamma=0; colsample_bytree=0.5; min_child_weight=5; subsample=1","gamma, colsample_bytree, subsample",,,,29,
+"Approach 2",,"Days 1-12","Elastic Net","alpha=0.05; lambda=0.1526418","alpha",,,,,
+"Approach 2",,"Days 1-12","Random Forest","mtry=6","mtry","6,8,10,12,14",1000,0.197865353037767,,0.198686371100164
+"Approach 2",,"Days 1-12","XGBoost","eta=0.05; max_depth=4; gamma=5; colsample_bytree=0.5; min_child_weight=10; subsample=0.6","gamma, colsample_bytree, min_child_weight, subsample",,,,54,
+"Approach 2",,"Days 1-13","Elastic Net","alpha=0.25; lambda=0.3237458","",,,,,
+"Approach 2",,"Days 1-13","Random Forest","mtry=14","mtry","6,8,10,12,14",1000,0.18251273344652,,0.183361629881155
+"Approach 2",,"Days 1-13","XGBoost","eta=0.05; max_depth=2; gamma=0; colsample_bytree=1; min_child_weight=1; subsample=0.6","max_depth, gamma, colsample_bytree, min_child_weight, subsample",,,,72,
+"Approach 3","Flu","Days 1-7","Elastic Net","alpha=0.25; lambda=0.1048113","",,,,,
+"Approach 3","Flu","Days 1-7","Random Forest","mtry=14","mtry","6,8,10,12,14",1000,0.274447949526814,,0.279968454258675
+"Approach 3","Flu","Days 1-7","XGBoost","eta=0.05; max_depth=2; gamma=0; colsample_bytree=0.7; min_child_weight=5; subsample=0.6","max_depth, gamma, subsample",,,,135,
+"Approach 3","Flu","Days 1-8","Elastic Net","alpha=0.05; lambda=0.184207","alpha",,,,,
+"Approach 3","Flu","Days 1-8","Random Forest","mtry=12","","6,8,10,12,14",1000,0.266447368421053,,0.267269736842105
+"Approach 3","Flu","Days 1-8","XGBoost","eta=0.05; max_depth=3; gamma=5; colsample_bytree=1; min_child_weight=1; subsample=0.6","gamma, colsample_bytree, min_child_weight, subsample",,,,92,
+"Approach 3","Flu","Days 1-9","Elastic Net","alpha=0.1; lambda=0.1264855","",,,,,
+"Approach 3","Flu","Days 1-9","Random Forest","mtry=10","","6,8,10,12,14",1000,0.24214103653356,,0.23874256584537
+"Approach 3","Flu","Days 1-9","XGBoost","eta=0.03; max_depth=2; gamma=5; colsample_bytree=0.5; min_child_weight=5; subsample=0.8","max_depth, gamma, colsample_bytree",,,,313,
+"Approach 3","Flu","Days 1-10","Elastic Net","alpha=0.05; lambda=0.2222996","alpha",,,,,
+"Approach 3","Flu","Days 1-10","Random Forest","mtry=14","mtry","6,8,10,12,14",1000,0.22663139329806,,0.225749559082892
+"Approach 3","Flu","Days 1-10","XGBoost","eta=0.05; max_depth=6; gamma=5; colsample_bytree=0.5; min_child_weight=1; subsample=0.8","max_depth, gamma, colsample_bytree, min_child_weight",,,,29,
+"Approach 3","Flu","Days 1-11","Elastic Net","alpha=0.25; lambda=0.07196857","",,,,,
+"Approach 3","Flu","Days 1-11","Random Forest","mtry=12","","6,8,10,12,14",1000,0.192870201096892,,0.195612431444241
+"Approach 3","Flu","Days 1-11","XGBoost","eta=0.1; max_depth=3; gamma=5; colsample_bytree=0.5; min_child_weight=1; subsample=0.8","eta, gamma, colsample_bytree, min_child_weight",,,,14,
+"Approach 3","Flu","Days 1-12","Elastic Net","alpha=0.05; lambda=0.1526418","alpha",,,,,
+"Approach 3","Flu","Days 1-12","Random Forest","mtry=10","","6,8,10,12,14",1000,0.170940170940171,,0.169990503323837
+"Approach 3","Flu","Days 1-12","XGBoost","eta=0.1; max_depth=6; gamma=5; colsample_bytree=0.5; min_child_weight=1; subsample=0.8","eta, max_depth, gamma, colsample_bytree, min_child_weight",,,,52,
+"Approach 3","Flu","Days 1-13","Elastic Net","alpha=0.5; lambda=0.04941713","",,,,,
+"Approach 3","Flu","Days 1-13","Random Forest","mtry=14","mtry","6,8,10,12,14",1000,0.143277723258096,,0.143277723258096
+"Approach 3","Flu","Days 1-13","XGBoost","eta=0.05; max_depth=4; gamma=5; colsample_bytree=0.5; min_child_weight=1; subsample=0.8","gamma, colsample_bytree, min_child_weight",,,,77,
+"Approach 3","GI","Days 1-7","Elastic Net","alpha=1; lambda=0.04941713","alpha",,,,,
+"Approach 3","GI","Days 1-7","Random Forest","mtry=12","","6,8,10,12,14",1000,0.278443113772455,,0.275449101796407
+"Approach 3","GI","Days 1-7","XGBoost","eta=0.05; max_depth=3; gamma=0; colsample_bytree=0.5; min_child_weight=10; subsample=1","gamma, colsample_bytree, min_child_weight, subsample",,,,22,
+"Approach 3","GI","Days 1-8","Elastic Net","alpha=0.1; lambda=0.3237458","",,,,,
+"Approach 3","GI","Days 1-8","Random Forest","mtry=8","","6,8,10,12,14",1000,0.285276073619632,,0.297546012269939
+"Approach 3","GI","Days 1-8","XGBoost","eta=0.1; max_depth=4; gamma=0; colsample_bytree=0.7; min_child_weight=5; subsample=0.8","eta, gamma",,,,7,
+"Approach 3","GI","Days 1-9","Elastic Net","alpha=0.25; lambda=0.4714866","",,,,,
+"Approach 3","GI","Days 1-9","Random Forest","mtry=14","mtry","6,8,10,12,14",1000,0.278481012658228,,0.287974683544304
+"Approach 3","GI","Days 1-9","XGBoost","eta=0.03; max_depth=2; gamma=5; colsample_bytree=0.7; min_child_weight=5; subsample=0.6","max_depth, gamma, subsample",,,,32,
+"Approach 3","GI","Days 1-10","Elastic Net","alpha=0.5; lambda=0.3237458","",,,,,
+"Approach 3","GI","Days 1-10","Random Forest","mtry=14","mtry","6,8,10,12,14",1000,0.254125412541254,,0.254125412541254
+"Approach 3","GI","Days 1-10","XGBoost","eta=0.05; max_depth=2; gamma=1; colsample_bytree=0.5; min_child_weight=10; subsample=0.6","max_depth, colsample_bytree, min_child_weight, subsample",,,,28,
+"Approach 3","GI","Days 1-11","Elastic Net","alpha=0.25; lambda=0.4714866","",,,,,
+"Approach 3","GI","Days 1-11","Random Forest","mtry=10","","6,8,10,12,14",1000,0.272108843537415,,0.27891156462585
+"Approach 3","GI","Days 1-11","XGBoost","eta=0.01; max_depth=2; gamma=1; colsample_bytree=0.5; min_child_weight=10; subsample=1","eta, max_depth, colsample_bytree, min_child_weight, subsample",,,,6,
+"Approach 3","GI","Days 1-12","Elastic Net","alpha=0.25; lambda=0.3237458","",,,,,
+"Approach 3","GI","Days 1-12","Random Forest","mtry=6","mtry","6,8,10,12,14",1000,0.226148409893993,,0.219081272084806
+"Approach 3","GI","Days 1-12","XGBoost","eta=0.01; max_depth=6; gamma=5; colsample_bytree=0.5; min_child_weight=1; subsample=1","eta, max_depth, gamma, colsample_bytree, min_child_weight, subsample",,,,38,
+"Approach 3","GI","Days 1-13","Elastic Net","alpha=0.75; lambda=0.1264855","",,,,,
+"Approach 3","GI","Days 1-13","Random Forest","mtry=14","mtry","6,8,10,12,14",1000,0.228782287822878,,0.217712177121771
+"Approach 3","GI","Days 1-13","XGBoost","eta=0.05; max_depth=2; gamma=0; colsample_bytree=0.5; min_child_weight=10; subsample=0.8","max_depth, gamma, colsample_bytree, min_child_weight",,,,3,
+"Approach 3","HEENT","Days 1-7","Elastic Net","alpha=1; lambda=0.02811769","alpha",,,,,
+"Approach 3","HEENT","Days 1-7","Random Forest","mtry=12","","6,8,10,12,14",1000,0.312757201646091,,0.312757201646091
+"Approach 3","HEENT","Days 1-7","XGBoost","eta=0.03; max_depth=2; gamma=5; colsample_bytree=1; min_child_weight=1; subsample=0.8","max_depth, gamma, colsample_bytree, min_child_weight",,,,177,
+"Approach 3","HEENT","Days 1-8","Elastic Net","alpha=0.25; lambda=0.07196857","",,,,,
+"Approach 3","HEENT","Days 1-8","Random Forest","mtry=10","","6,8,10,12,14",1000,0.283876500857633,,0.298456260720412
+"Approach 3","HEENT","Days 1-8","XGBoost","eta=0.05; max_depth=3; gamma=1; colsample_bytree=0.5; min_child_weight=5; subsample=1","colsample_bytree, subsample",,,,33,
+"Approach 3","HEENT","Days 1-9","Elastic Net","alpha=0.25; lambda=0.1264855","",,,,,
+"Approach 3","HEENT","Days 1-9","Random Forest","mtry=12","","6,8,10,12,14",1000,0.269333333333333,,0.273777777777778
+"Approach 3","HEENT","Days 1-9","XGBoost","eta=0.1; max_depth=4; gamma=0; colsample_bytree=0.5; min_child_weight=1; subsample=0.8","eta, gamma, colsample_bytree, min_child_weight",,,,12,
+"Approach 3","HEENT","Days 1-10","Elastic Net","alpha=0.5; lambda=0.1048113","",,,,,
+"Approach 3","HEENT","Days 1-10","Random Forest","mtry=8","","6,8,10,12,14",1000,0.246068455134135,,0.243293246993525
+"Approach 3","HEENT","Days 1-10","XGBoost","eta=0.03; max_depth=4; gamma=5; colsample_bytree=0.5; min_child_weight=1; subsample=1","gamma, colsample_bytree, min_child_weight, subsample",,,,37,
+"Approach 3","HEENT","Days 1-11","Elastic Net","alpha=0.25; lambda=0.1526418","",,,,,
+"Approach 3","HEENT","Days 1-11","Random Forest","mtry=14","mtry","6,8,10,12,14",1000,0.218929254302103,,0.222753346080306
+"Approach 3","HEENT","Days 1-11","XGBoost","eta=0.1; max_depth=4; gamma=5; colsample_bytree=1; min_child_weight=5; subsample=0.6","eta, gamma, colsample_bytree, subsample",,,,40,
+"Approach 3","HEENT","Days 1-12","Elastic Net","alpha=0.5; lambda=0.08685114","",,,,,
+"Approach 3","HEENT","Days 1-12","Random Forest","mtry=14","mtry","6,8,10,12,14",1000,0.187064676616915,,0.197014925373134
+"Approach 3","HEENT","Days 1-12","XGBoost","eta=0.1; max_depth=6; gamma=0; colsample_bytree=0.7; min_child_weight=1; subsample=1","eta, max_depth, gamma, min_child_weight, subsample",,,,14,
+"Approach 3","HEENT","Days 1-13","Elastic Net","alpha=0.5; lambda=0.04941713","",,,,,
+"Approach 3","HEENT","Days 1-13","Random Forest","mtry=14","mtry","6,8,10,12,14",1000,0.15702479338843,,0.15702479338843
+"Approach 3","HEENT","Days 1-13","XGBoost","eta=0.1; max_depth=6; gamma=5; colsample_bytree=0.7; min_child_weight=1; subsample=1","eta, max_depth, gamma, min_child_weight, subsample",,,,15,
+"Approach 3","Mental","Days 1-7","Elastic Net","alpha=0.1; lambda=0.8286428","",,,,,
+"Approach 3","Mental","Days 1-7","Random Forest","mtry=14","mtry","6,8,10,12,14",1000,0.333333333333333,,0.330827067669173
+"Approach 3","Mental","Days 1-7","XGBoost","eta=0.1; max_depth=2; gamma=5; colsample_bytree=1; min_child_weight=10; subsample=0.6","eta, max_depth, gamma, colsample_bytree, min_child_weight, subsample",,,,10,
+"Approach 3","Mental","Days 1-8","Elastic Net","alpha=0.25; lambda=0.5689866","",,,,,
+"Approach 3","Mental","Days 1-8","Random Forest","mtry=10","","6,8,10,12,14",1000,0.310344827586207,,0.318302387267904
+"Approach 3","Mental","Days 1-8","XGBoost","eta=0.03; max_depth=4; gamma=0; colsample_bytree=0.7; min_child_weight=1; subsample=0.8","gamma, min_child_weight",,,,15,
+"Approach 3","Mental","Days 1-9","Elastic Net","alpha=0.1; lambda=0.4714866","",,,,,
+"Approach 3","Mental","Days 1-9","Random Forest","mtry=14","mtry","6,8,10,12,14",1000,0.303030303030303,,0.303030303030303
+"Approach 3","Mental","Days 1-9","XGBoost","eta=0.1; max_depth=6; gamma=0; colsample_bytree=0.5; min_child_weight=1; subsample=0.8","eta, max_depth, gamma, colsample_bytree, min_child_weight",,,,5,
+"Approach 3","Mental","Days 1-10","Elastic Net","alpha=1; lambda=0.02329952","alpha",,,,,
+"Approach 3","Mental","Days 1-10","Random Forest","mtry=14","mtry","6,8,10,12,14",1000,0.280346820809249,,0.300578034682081
+"Approach 3","Mental","Days 1-10","XGBoost","eta=0.01; max_depth=3; gamma=0; colsample_bytree=0.5; min_child_weight=1; subsample=0.8","eta, gamma, colsample_bytree, min_child_weight",,,,23,
+"Approach 3","Mental","Days 1-11","Elastic Net","alpha=0.25; lambda=0.5689866","",,,,,
+"Approach 3","Mental","Days 1-11","Random Forest","mtry=14","mtry","6,8,10,12,14",1000,0.217910447761194,,0.217910447761194
+"Approach 3","Mental","Days 1-11","XGBoost","eta=0.01; max_depth=2; gamma=1; colsample_bytree=0.7; min_child_weight=1; subsample=1","eta, max_depth, min_child_weight, subsample",,,,1,
+"Approach 3","Mental","Days 1-12","Elastic Net","alpha=0.1; lambda=0.8286428","",,,,,
+"Approach 3","Mental","Days 1-12","Random Forest","mtry=12","","6,8,10,12,14",1000,0.220820189274448,,0.22397476340694
+"Approach 3","Mental","Days 1-12","XGBoost","eta=0.01; max_depth=2; gamma=0; colsample_bytree=0.5; min_child_weight=10; subsample=1","eta, max_depth, gamma, colsample_bytree, min_child_weight, subsample",,,,16,
+"Approach 3","Mental","Days 1-13","Elastic Net","alpha=0.25; lambda=0.4714866","",,,,,
+"Approach 3","Mental","Days 1-13","Random Forest","mtry=12","","6,8,10,12,14",1000,0.192182410423453,,0.185667752442997
+"Approach 3","Mental","Days 1-13","XGBoost","eta=0.01; max_depth=2; gamma=0; colsample_bytree=0.5; min_child_weight=10; subsample=1","eta, max_depth, gamma, colsample_bytree, min_child_weight, subsample",,,,145,
+"Approach 3","Other","Days 1-7","Elastic Net","alpha=0.05; lambda=0.4714866","alpha",,,,,
+"Approach 3","Other","Days 1-7","Random Forest","mtry=8","","6,8,10,12,14",1000,0.291666666666667,,0.297619047619048
+"Approach 3","Other","Days 1-7","XGBoost","eta=0.03; max_depth=4; gamma=0; colsample_bytree=0.5; min_child_weight=1; subsample=0.6","gamma, colsample_bytree, min_child_weight, subsample",,,,5,
+"Approach 3","Other","Days 1-8","Elastic Net","alpha=0.05; lambda=0.5689866","alpha",,,,,
+"Approach 3","Other","Days 1-8","Random Forest","mtry=6","mtry","6,8,10,12,14",1000,0.286624203821656,,0.286624203821656
+"Approach 3","Other","Days 1-8","XGBoost","eta=0.01; max_depth=4; gamma=5; colsample_bytree=1; min_child_weight=1; subsample=0.6","eta, gamma, colsample_bytree, min_child_weight, subsample",,,,11,
+"Approach 3","Other","Days 1-9","Elastic Net","alpha=0.75; lambda=0.1526418","",,,,,
+"Approach 3","Other","Days 1-9","Random Forest","mtry=6","mtry","6,8,10,12,14",1000,0.302013422818792,,0.308724832214765
+"Approach 3","Other","Days 1-9","XGBoost","eta=0.1; max_depth=2; gamma=5; colsample_bytree=0.5; min_child_weight=1; subsample=1","eta, max_depth, gamma, colsample_bytree, min_child_weight, subsample",,,,13,
+"Approach 3","Other","Days 1-10","Elastic Net","alpha=0.25; lambda=0.5689866","",,,,,
+"Approach 3","Other","Days 1-10","Random Forest","mtry=12","","6,8,10,12,14",1000,0.269503546099291,,0.269503546099291
+"Approach 3","Other","Days 1-10","XGBoost","eta=0.1; max_depth=2; gamma=5; colsample_bytree=0.5; min_child_weight=1; subsample=0.6","eta, max_depth, gamma, colsample_bytree, min_child_weight, subsample",,,,10,
+"Approach 3","Other","Days 1-11","Elastic Net","alpha=0.05; lambda=0.8286428","alpha",,,,,
+"Approach 3","Other","Days 1-11","Random Forest","mtry=14","mtry","6,8,10,12,14",1000,0.221428571428571,,0.228571428571429
+"Approach 3","Other","Days 1-11","XGBoost","eta=0.01; max_depth=2; gamma=0; colsample_bytree=0.7; min_child_weight=1; subsample=0.6","eta, max_depth, gamma, min_child_weight, subsample",,,,12,
+"Approach 3","Other","Days 1-12","Elastic Net","alpha=0.25; lambda=0.6866488","",,,,,
+"Approach 3","Other","Days 1-12","Random Forest","mtry=14","mtry","6,8,10,12,14",1000,0.227272727272727,,0.21969696969697
+"Approach 3","Other","Days 1-12","XGBoost","eta=0.01; max_depth=4; gamma=5; colsample_bytree=0.5; min_child_weight=1; subsample=1","eta, gamma, colsample_bytree, min_child_weight, subsample",,,,80,
+"Approach 3","Other","Days 1-13","Elastic Net","alpha=0.25; lambda=0.390694","",,,,,
+"Approach 3","Other","Days 1-13","Random Forest","mtry=8","","6,8,10,12,14",1000,0.21259842519685,,0.21259842519685
+"Approach 3","Other","Days 1-13","XGBoost","eta=0.05; max_depth=4; gamma=5; colsample_bytree=0.7; min_child_weight=1; subsample=0.8","gamma, min_child_weight",,,,37,

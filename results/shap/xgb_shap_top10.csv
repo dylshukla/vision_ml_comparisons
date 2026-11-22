@@ -1,0 +1,431 @@
+"approach","subgroup","window_label","feature","label","mean_abs_shap","rank","n_test"
+"Approach 1",,"Day 1","health_cur_d1.L","general physical health, day 1, linear",0.234586169548107,1,495
+"Approach 1",,"Day 1","age_derived","age",0.195789333971481,2,495
+"Approach 1",,"Day 1","prior_infection_sim_derivedPrior Infection","prior COVID-19 infection",0.170376636599651,3,495
+"Approach 1",,"Day 1","sex_birth1","sex at birth (female)",0.147697625572633,4,495
+"Approach 1",,"Day 1","household_numb","household size",0.102544465390119,5,495
+"Approach 1",,"Day 1","covid_symp2_v2___71","first COVID-19 symptom: sore throat",0.0722141323968618,6,495
+"Approach 1",,"Day 1","covid_care.L","ED/urgent care/provider visits, linear",0.0531013732663158,7,495
+"Approach 1",,"Day 1","bmi_v2_derived","BMI",0.0477867146859867,8,495
+"Approach 1",,"Day 1","pre_health_d11","return to pre-COVID health, day 1 (yes)",0.0453817466480864,9,495
+"Approach 1",,"Day 1","`race_ethn_derivedCaucasian/White, Non-Hispanic`","race/ethnicity: Caucasian/White, Non-Hispanic",0.0436968935446607,10,495
+"Approach 2",,"Days 1-7","pre_health_d71","return to pre-COVID health, day 7 (yes)",0.331383168576863,1,371
+"Approach 2",,"Days 1-7","pre_health_d61","return to pre-COVID health, day 6 (yes)",0.170654270105124,2,371
+"Approach 2",,"Days 1-7","health_cur_d7.L","general physical health, day 7, linear",0.124601132585353,3,371
+"Approach 2",,"Days 1-7","age_derived","age",0.0862354498370387,4,371
+"Approach 2",,"Days 1-7","prior_infection_sim_derivedPrior Infection","prior COVID-19 infection",0.069584800854245,5,371
+"Approach 2",,"Days 1-7","bmi_v2_derived","BMI",0.0546780652887467,6,371
+"Approach 2",,"Days 1-7","health_cur_d4.C","general physical health, day 4, cubic",0.0400859464883724,7,371
+"Approach 2",,"Days 1-7","household_numb","household size",0.0327472920225798,8,371
+"Approach 2",,"Days 1-7","pre_health_d41","return to pre-COVID health, day 4 (yes)",0.0233944821738791,9,371
+"Approach 2",,"Days 1-7","health_cur_d6.L","general physical health, day 6, linear",0.0171870418656065,10,371
+"Approach 2",,"Days 1-8","pre_health_d81","return to pre-COVID health, day 8 (yes)",0.0413177323088134,1,356
+"Approach 2",,"Days 1-8","health_cur_d8.L","general physical health, day 8, linear",0.0182843675056676,2,356
+"Approach 2",,"Days 1-8","pre_health_d61","return to pre-COVID health, day 6 (yes)",0.0156986683507691,3,356
+"Approach 2",,"Days 1-8","age_derived","age",0.00890765879976856,4,356
+"Approach 2",,"Days 1-8","pre_health_d71","return to pre-COVID health, day 7 (yes)",0.00722350536850857,5,356
+"Approach 2",,"Days 1-8","health_cur_d8.C","general physical health, day 8, cubic",0.00560885385330243,6,356
+"Approach 2",,"Days 1-8","prior_infection_sim_derivedPrior Infection","prior COVID-19 infection",0.00237701272051075,7,356
+"Approach 2",,"Days 1-8","health_cur_d6.L","general physical health, day 6, linear",0.00152311491706569,8,356
+"Approach 2",,"Days 1-8","vax_yn1","vaccinated",0.000948154376090499,9,356
+"Approach 2",,"Days 1-8","`comorbidity_derivedCOPD/Lung Disease`","comorbidity: COPD/Lung Disease",0.00029237594112039,10,356
+"Approach 2",,"Days 1-9","pre_health_d91","return to pre-COVID health, day 9 (yes)",0.241175529430281,1,343
+"Approach 2",,"Days 1-9","pre_health_d81","return to pre-COVID health, day 8 (yes)",0.163306654672581,2,343
+"Approach 2",,"Days 1-9","health_cur_d9.L","general physical health, day 9, linear",0.0522205424101334,3,343
+"Approach 2",,"Days 1-9","age_derived","age",0.0324656660492062,4,343
+"Approach 2",,"Days 1-9","pre_health_d61","return to pre-COVID health, day 6 (yes)",0.0256634393364799,5,343
+"Approach 2",,"Days 1-9","health_cur_d9.C","general physical health, day 9, cubic",0.0249095585322111,6,343
+"Approach 2",,"Days 1-9","prior_infection_sim_derivedPrior Infection","prior COVID-19 infection",0.0228626330765969,7,343
+"Approach 2",,"Days 1-9","health_cur_d7.L","general physical health, day 7, linear",0.01923323754471,8,343
+"Approach 2",,"Days 1-9","pre_health_d51","return to pre-COVID health, day 5 (yes)",0.0172199731931612,9,343
+"Approach 2",,"Days 1-9","pre_health_d41","return to pre-COVID health, day 4 (yes)",0.0142921742931573,10,343
+"Approach 2",,"Days 1-10","pre_health_d101","return to pre-COVID health, day 10 (yes)",0.281109991570614,1,331
+"Approach 2",,"Days 1-10","pre_health_d91","return to pre-COVID health, day 9 (yes)",0.0885367061256282,2,331
+"Approach 2",,"Days 1-10","pre_health_d81","return to pre-COVID health, day 8 (yes)",0.0450508784097577,3,331
+"Approach 2",,"Days 1-10","health_cur_d10.L","general physical health, day 10, linear",0.0295261473027747,4,331
+"Approach 2",,"Days 1-10","health_cur_d10.C","general physical health, day 10, cubic",0.0260886075847369,5,331
+"Approach 2",,"Days 1-10","age_derived","age",0.0240247248470772,6,331
+"Approach 2",,"Days 1-10","health_cur_d9.L","general physical health, day 9, linear",0.0227256306396355,7,331
+"Approach 2",,"Days 1-10","pre_health_d61","return to pre-COVID health, day 6 (yes)",0.0193819808928448,8,331
+"Approach 2",,"Days 1-10","health_cur_d4.C","general physical health, day 4, cubic",0.0102984366280426,9,331
+"Approach 2",,"Days 1-10","pre_health_d71","return to pre-COVID health, day 7 (yes)",0.008799649542901,10,331
+"Approach 2",,"Days 1-11","pre_health_d111","return to pre-COVID health, day 11 (yes)",0.489539751158239,1,319
+"Approach 2",,"Days 1-11","pre_health_d101","return to pre-COVID health, day 10 (yes)",0.269360854521067,2,319
+"Approach 2",,"Days 1-11","pre_health_d91","return to pre-COVID health, day 9 (yes)",0.0901943884065906,3,319
+"Approach 2",,"Days 1-11","health_cur_d11.L","general physical health, day 11, linear",0.0687026369756199,4,319
+"Approach 2",,"Days 1-11","pre_health_d71","return to pre-COVID health, day 7 (yes)",0.0670038028080075,5,319
+"Approach 2",,"Days 1-11","age_derived","age",0.0436934089535544,6,319
+"Approach 2",,"Days 1-11","bmi_v2_derived","BMI",0.0402571681319797,7,319
+"Approach 2",,"Days 1-11","household_numb","household size",0.0294520330814598,8,319
+"Approach 2",,"Days 1-11","pre_health_d81","return to pre-COVID health, day 8 (yes)",0.024471729018705,9,319
+"Approach 2",,"Days 1-11","health_cur_d7.L","general physical health, day 7, linear",0.0231430781552667,10,319
+"Approach 2",,"Days 1-12","pre_health_d111","return to pre-COVID health, day 11 (yes)",0.51751219564014,1,306
+"Approach 2",,"Days 1-12","pre_health_d121","return to pre-COVID health, day 12 (yes)",0.412540580809506,2,306
+"Approach 2",,"Days 1-12","pre_health_d101","return to pre-COVID health, day 10 (yes)",0.216267772311089,3,306
+"Approach 2",,"Days 1-12","pre_health_d81","return to pre-COVID health, day 8 (yes)",0.110389639739118,4,306
+"Approach 2",,"Days 1-12","health_cur_d12.L","general physical health, day 12, linear",0.0898266990510808,5,306
+"Approach 2",,"Days 1-12","age_derived","age",0.0715279895523137,6,306
+"Approach 2",,"Days 1-12","pre_health_d91","return to pre-COVID health, day 9 (yes)",0.0458858376794976,7,306
+"Approach 2",,"Days 1-12","pre_health_d71","return to pre-COVID health, day 7 (yes)",0.036521311392825,8,306
+"Approach 2",,"Days 1-12","bmi_v2_derived","BMI",0.0356320483355899,9,306
+"Approach 2",,"Days 1-12","sex_birth1","sex at birth (female)",0.0242616327059473,10,306
+"Approach 2",,"Days 1-13","pre_health_d131","return to pre-COVID health, day 13 (yes)",1.04915929102414,1,296
+"Approach 2",,"Days 1-13","pre_health_d111","return to pre-COVID health, day 11 (yes)",0.244395484996809,2,296
+"Approach 2",,"Days 1-13","health_cur_d13.L","general physical health, day 13, linear",0.169605890830123,3,296
+"Approach 2",,"Days 1-13","sex_birth1","sex at birth (female)",0.0836537512824745,4,296
+"Approach 2",,"Days 1-13","pre_health_d81","return to pre-COVID health, day 8 (yes)",0.0803990638122667,5,296
+"Approach 2",,"Days 1-13","pre_health_d101","return to pre-COVID health, day 10 (yes)",0.0796128539746074,6,296
+"Approach 2",,"Days 1-13","bmi_v2_derived","BMI",0.0664983111704272,7,296
+"Approach 2",,"Days 1-13","pre_health_d71","return to pre-COVID health, day 7 (yes)",0.055916970836414,8,296
+"Approach 2",,"Days 1-13","age_derived","age",0.0512204073114648,9,296
+"Approach 2",,"Days 1-13","household_numb","household size",0.0474976203152658,10,296
+"Approach 3","Flu","Days 1-7","pre_health_d71","return to pre-COVID health, day 7 (yes)",0.364410003700091,1,317
+"Approach 3","Flu","Days 1-7","cough_d7.L","cough, day 7, linear",0.307020585760709,2,317
+"Approach 3","Flu","Days 1-7","age_derived","age",0.234151514723004,3,317
+"Approach 3","Flu","Days 1-7","vax_number","number of COVID-19 vaccinations",0.146068934187416,4,317
+"Approach 3","Flu","Days 1-7","prior_infection_sim_derivedPrior Infection","prior COVID-19 infection",0.11724998253142,5,317
+"Approach 3","Flu","Days 1-7","headache_d7.L","headache, day 7, linear",0.105641324813434,6,317
+"Approach 3","Flu","Days 1-7","health_cur_d7.L","general physical health, day 7, linear",0.0945529869231704,7,317
+"Approach 3","Flu","Days 1-7","fatigue_d3.L","fatigue, day 3, linear",0.090426740292401,8,317
+"Approach 3","Flu","Days 1-7","fatigue_d7.L","fatigue, day 7, linear",0.0823210377469424,9,317
+"Approach 3","Flu","Days 1-7","fatigue_d4.L","fatigue, day 4, linear",0.0773809178841039,10,317
+"Approach 3","Flu","Days 1-8","cough_d8.L","cough, day 8, linear",0.556616653672984,1,305
+"Approach 3","Flu","Days 1-8","pre_health_d71","return to pre-COVID health, day 7 (yes)",0.191892721174193,2,305
+"Approach 3","Flu","Days 1-8","age_derived","age",0.177984818348997,3,305
+"Approach 3","Flu","Days 1-8","pre_health_d81","return to pre-COVID health, day 8 (yes)",0.145544406209813,4,305
+"Approach 3","Flu","Days 1-8","prior_infection_sim_derivedPrior Infection","prior COVID-19 infection",0.115325648685704,5,305
+"Approach 3","Flu","Days 1-8","fatigue_d8.L","fatigue, day 8, linear",0.109421228641858,6,305
+"Approach 3","Flu","Days 1-8","health_cur_d8.L","general physical health, day 8, linear",0.095580797569185,7,305
+"Approach 3","Flu","Days 1-8","household_numb","household size",0.0890513446182013,8,305
+"Approach 3","Flu","Days 1-8","vax_number","number of COVID-19 vaccinations",0.0798219119160451,9,305
+"Approach 3","Flu","Days 1-8","sob_activity_d8.L","shortness of breath with activity, day 8, linear",0.0784363969549781,10,305
+"Approach 3","Flu","Days 1-9","cough_d8.L","cough, day 8, linear",0.27200443254689,1,295
+"Approach 3","Flu","Days 1-9","pre_health_d91","return to pre-COVID health, day 9 (yes)",0.246970105878377,2,295
+"Approach 3","Flu","Days 1-9","cough_d9.L","cough, day 9, linear",0.238834658214601,3,295
+"Approach 3","Flu","Days 1-9","age_derived","age",0.22424044446483,4,295
+"Approach 3","Flu","Days 1-9","prior_infection_sim_derivedPrior Infection","prior COVID-19 infection",0.209574506078231,5,295
+"Approach 3","Flu","Days 1-9","household_numb","household size",0.0971199959642806,6,295
+"Approach 3","Flu","Days 1-9","fatigue_d9.L","fatigue, day 9, linear",0.095110417952982,7,295
+"Approach 3","Flu","Days 1-9","pre_health_d71","return to pre-COVID health, day 7 (yes)",0.0780622554974536,8,295
+"Approach 3","Flu","Days 1-9","cough_d9.Q","cough, day 9, quadratic",0.0734461729430546,9,295
+"Approach 3","Flu","Days 1-9","health_cur_d3.C","general physical health, day 3, cubic",0.0697364780988734,10,295
+"Approach 3","Flu","Days 1-10","pre_health_d101","return to pre-COVID health, day 10 (yes)",0.350252724478119,1,285
+"Approach 3","Flu","Days 1-10","cough_d10.L","cough, day 10, linear",0.17319171708404,2,285
+"Approach 3","Flu","Days 1-10","fatigue_d10.L","fatigue, day 10, linear",0.123826831853703,3,285
+"Approach 3","Flu","Days 1-10","cough_d9.L","cough, day 9, linear",0.10024522318129,4,285
+"Approach 3","Flu","Days 1-10","cough_d8.L","cough, day 8, linear",0.0911877106940537,5,285
+"Approach 3","Flu","Days 1-10","age_derived","age",0.0701065873988626,6,285
+"Approach 3","Flu","Days 1-10","cough_d10.Q","cough, day 10, quadratic",0.0602499912623643,7,285
+"Approach 3","Flu","Days 1-10","prior_infection_sim_derivedPrior Infection","prior COVID-19 infection",0.0299320201324136,8,285
+"Approach 3","Flu","Days 1-10","fatigue_d4.L","fatigue, day 4, linear",0.0296230777056496,9,285
+"Approach 3","Flu","Days 1-10","fatigue_d10.C","fatigue, day 10, cubic",0.0290093828254102,10,285
+"Approach 3","Flu","Days 1-11","pre_health_d111","return to pre-COVID health, day 11 (yes)",0.337934230692195,1,274
+"Approach 3","Flu","Days 1-11","cough_d11.L","cough, day 11, linear",0.297511680255624,2,274
+"Approach 3","Flu","Days 1-11","pre_health_d101","return to pre-COVID health, day 10 (yes)",0.124037885222666,3,274
+"Approach 3","Flu","Days 1-11","cough_d11.Q","cough, day 11, quadratic",0.120346626987422,4,274
+"Approach 3","Flu","Days 1-11","fatigue_d10.L","fatigue, day 10, linear",0.0797825618137191,5,274
+"Approach 3","Flu","Days 1-11","pre_health_d91","return to pre-COVID health, day 9 (yes)",0.0705968152092647,6,274
+"Approach 3","Flu","Days 1-11","cough_d10.L","cough, day 10, linear",0.0570292021691745,7,274
+"Approach 3","Flu","Days 1-11","headache_d11.Q","headache, day 11, quadratic",0.0425468562748691,8,274
+"Approach 3","Flu","Days 1-11","headache_d11.L","headache, day 11, linear",0.0315126190539857,9,274
+"Approach 3","Flu","Days 1-11","cough_d9.L","cough, day 9, linear",0.0279562600623191,10,274
+"Approach 3","Flu","Days 1-12","pre_health_d111","return to pre-COVID health, day 11 (yes)",0.369903646070849,1,264
+"Approach 3","Flu","Days 1-12","pre_health_d121","return to pre-COVID health, day 12 (yes)",0.354241784605564,2,264
+"Approach 3","Flu","Days 1-12","cough_d12.L","cough, day 12, linear",0.324518003585664,3,264
+"Approach 3","Flu","Days 1-12","fatigue_d12.L","fatigue, day 12, linear",0.197315032565684,4,264
+"Approach 3","Flu","Days 1-12","pre_health_d101","return to pre-COVID health, day 10 (yes)",0.120936205991628,5,264
+"Approach 3","Flu","Days 1-12","cough_d12.Q","cough, day 12, quadratic",0.108738420319489,6,264
+"Approach 3","Flu","Days 1-12","cough_d12.C","cough, day 12, cubic",0.10171045491359,7,264
+"Approach 3","Flu","Days 1-12","cough_d11.L","cough, day 11, linear",0.100038753610782,8,264
+"Approach 3","Flu","Days 1-12","cough_d11.Q","cough, day 11, quadratic",0.083582327249601,9,264
+"Approach 3","Flu","Days 1-12","weight_v2","weight",0.0656307602061354,10,264
+"Approach 3","Flu","Days 1-13","pre_health_d131","return to pre-COVID health, day 13 (yes)",0.651745446055543,1,255
+"Approach 3","Flu","Days 1-13","cough_d13.L","cough, day 13, linear",0.432482097195644,2,255
+"Approach 3","Flu","Days 1-13","cough_d13.Q","cough, day 13, quadratic",0.223610960969738,3,255
+"Approach 3","Flu","Days 1-13","fatigue_d13.L","fatigue, day 13, linear",0.222855378833472,4,255
+"Approach 3","Flu","Days 1-13","pre_health_d121","return to pre-COVID health, day 12 (yes)",0.173376833311483,5,255
+"Approach 3","Flu","Days 1-13","pre_health_d111","return to pre-COVID health, day 11 (yes)",0.153313322029277,6,255
+"Approach 3","Flu","Days 1-13","fatigue_d13.Q","fatigue, day 13, quadratic",0.136385549093578,7,255
+"Approach 3","Flu","Days 1-13","cough_d13.C","cough, day 13, cubic",0.0804339440539479,8,255
+"Approach 3","Flu","Days 1-13","headache_d13.L","headache, day 13, linear",0.0649731646675397,9,255
+"Approach 3","Flu","Days 1-13","fatigue_d12.Q","fatigue, day 12, quadratic",0.0528591077263449,10,255
+"Approach 3","GI","Days 1-7","pre_health_d71","return to pre-COVID health, day 7 (yes)",0.329861048609018,1,84
+"Approach 3","GI","Days 1-7","nausea_d1.C","nausea, day 1, cubic",0.0801392920049173,2,84
+"Approach 3","GI","Days 1-7","health_cur_d4.C","general physical health, day 4, cubic",0.0611823088090335,3,84
+"Approach 3","GI","Days 1-7","health_cur_d6.L","general physical health, day 6, linear",0.0605494739221675,4,84
+"Approach 3","GI","Days 1-7","health_cur_d7.L","general physical health, day 7, linear",0.0601644328396235,5,84
+"Approach 3","GI","Days 1-7","age_derived","age",0.0513835633977405,6,84
+"Approach 3","GI","Days 1-7","pre_health_d61","return to pre-COVID health, day 6 (yes)",0.0496310442131722,7,84
+"Approach 3","GI","Days 1-7","health_cur_d4^4","general physical health, day 4, degree 4",0.0479699496756352,8,84
+"Approach 3","GI","Days 1-7","health_cur_d4.Q","general physical health, day 4, quadratic",0.0471851154940114,9,84
+"Approach 3","GI","Days 1-7","nausea_d1.Q","nausea, day 1, quadratic",0.0429893344906824,10,84
+"Approach 3","GI","Days 1-8","pre_health_d81","return to pre-COVID health, day 8 (yes)",0.337278920663408,1,83
+"Approach 3","GI","Days 1-8","health_cur_d7.Q","general physical health, day 7, quadratic",0.0746711777208979,2,83
+"Approach 3","GI","Days 1-8","nausea_d1.C","nausea, day 1, cubic",0.0725380404437163,3,83
+"Approach 3","GI","Days 1-8","age_derived","age",0.0550873977951257,4,83
+"Approach 3","GI","Days 1-8","health_cur_d6.C","general physical health, day 6, cubic",0.0527165723313768,5,83
+"Approach 3","GI","Days 1-8","health_cur_d7.L","general physical health, day 7, linear",0.0458637616002416,6,83
+"Approach 3","GI","Days 1-8","household_numb","household size",0.0333860910929605,7,83
+"Approach 3","GI","Days 1-8","covid_symp2_v2___121","first COVID-19 symptom: stuffy nose/congestion",0.0286741612299559,8,83
+"Approach 3","GI","Days 1-8","urban_rural_derived2","urbanicity: suburban",0.0257826729464423,9,83
+"Approach 3","GI","Days 1-8","weight_v2","weight",0.0255265035778733,10,83
+"Approach 3","GI","Days 1-9","pre_health_d81","return to pre-COVID health, day 8 (yes)",0.195753935724497,1,80
+"Approach 3","GI","Days 1-9","pre_health_d91","return to pre-COVID health, day 9 (yes)",0.180542039126158,2,80
+"Approach 3","GI","Days 1-9","health_cur_d9.L","general physical health, day 9, linear",0.0762355030048639,3,80
+"Approach 3","GI","Days 1-9","health_cur_d8.L","general physical health, day 8, linear",0.0623358174692839,4,80
+"Approach 3","GI","Days 1-9","age_derived","age",0.0531244337675162,5,80
+"Approach 3","GI","Days 1-9","health_cur_d7.L","general physical health, day 7, linear",0.0259142017457634,6,80
+"Approach 3","GI","Days 1-9","health_cur_d6.L","general physical health, day 6, linear",0.0250180361559615,7,80
+"Approach 3","GI","Days 1-9","nausea_d1.C","nausea, day 1, cubic",0.0221212582313456,8,80
+"Approach 3","GI","Days 1-9","health_cur_d2.Q","general physical health, day 2, quadratic",0.0181609357241541,9,80
+"Approach 3","GI","Days 1-9","covid_symp2_v2___101","first COVID-19 symptom: diarrhea",0.0179118865868077,10,80
+"Approach 3","GI","Days 1-10","pre_health_d101","return to pre-COVID health, day 10 (yes)",0.351066793714251,1,77
+"Approach 3","GI","Days 1-10","pre_health_d91","return to pre-COVID health, day 9 (yes)",0.120944898914207,2,77
+"Approach 3","GI","Days 1-10","health_cur_d10.L","general physical health, day 10, linear",0.0918295303141916,3,77
+"Approach 3","GI","Days 1-10","covid_symp2_v2___121","first COVID-19 symptom: stuffy nose/congestion",0.0909061905045014,4,77
+"Approach 3","GI","Days 1-10","health_cur_d6.Q","general physical health, day 6, quadratic",0.0544038778291894,5,77
+"Approach 3","GI","Days 1-10","health_cur_d6.L","general physical health, day 6, linear",0.0534626544489489,6,77
+"Approach 3","GI","Days 1-10","health_cur_d7.L","general physical health, day 7, linear",0.0396282968728186,7,77
+"Approach 3","GI","Days 1-10","health_cur_d7.Q","general physical health, day 7, quadratic",0.0394570565262398,8,77
+"Approach 3","GI","Days 1-10","pre_health_d81","return to pre-COVID health, day 8 (yes)",0.0302413465914788,9,77
+"Approach 3","GI","Days 1-10","pre_health_d71","return to pre-COVID health, day 7 (yes)",0.0266617082494807,10,77
+"Approach 3","GI","Days 1-11","pre_health_d111","return to pre-COVID health, day 11 (yes)",0.0382127521932125,1,75
+"Approach 3","GI","Days 1-11","pre_health_d101","return to pre-COVID health, day 10 (yes)",0.0170264165848494,2,75
+"Approach 3","GI","Days 1-11","health_cur_d6.Q","general physical health, day 6, quadratic",0.0117657813802361,3,75
+"Approach 3","GI","Days 1-11","health_cur_d7^4","general physical health, day 7, degree 4",0.00429493457699815,4,75
+"Approach 3","GI","Days 1-11","health_cur_d6^4","general physical health, day 6, degree 4",0.00205487192220365,5,75
+"Approach 3","GI","Days 1-11","health_cur_d1.L","general physical health, day 1, linear",0,6,75
+"Approach 3","GI","Days 1-11","health_cur_d1.Q","general physical health, day 1, quadratic",0,7,75
+"Approach 3","GI","Days 1-11","health_cur_d1.C","general physical health, day 1, cubic",0,8,75
+"Approach 3","GI","Days 1-11","health_cur_d1^4","general physical health, day 1, degree 4",0,9,75
+"Approach 3","GI","Days 1-11","health_cur_d2.L","general physical health, day 2, linear",0,10,75
+"Approach 3","GI","Days 1-12","pre_health_d111","return to pre-COVID health, day 11 (yes)",0.164674195500327,1,71
+"Approach 3","GI","Days 1-12","pre_health_d101","return to pre-COVID health, day 10 (yes)",0.0638690048854955,2,71
+"Approach 3","GI","Days 1-12","pre_health_d121","return to pre-COVID health, day 12 (yes)",0.0606319564329067,3,71
+"Approach 3","GI","Days 1-12","pre_health_d91","return to pre-COVID health, day 9 (yes)",0.0316408696964803,4,71
+"Approach 3","GI","Days 1-12","pre_health_d81","return to pre-COVID health, day 8 (yes)",0.01681907435643,5,71
+"Approach 3","GI","Days 1-12","health_cur_d12.L","general physical health, day 12, linear",0.0134825549796748,6,71
+"Approach 3","GI","Days 1-12","nausea_d1.L","nausea, day 1, linear",0.0115588390084744,7,71
+"Approach 3","GI","Days 1-12","prevention_yn1","preventative medications",0.0112927902955562,8,71
+"Approach 3","GI","Days 1-12","health_cur_d10.C","general physical health, day 10, cubic",0.0088085753065993,9,71
+"Approach 3","GI","Days 1-12","nausea_d1.C","nausea, day 1, cubic",0.00514160782347997,10,71
+"Approach 3","GI","Days 1-13","pre_health_d131","return to pre-COVID health, day 13 (yes)",0.108211354516885,1,68
+"Approach 3","GI","Days 1-13","pre_health_d81","return to pre-COVID health, day 8 (yes)",0.0395277836086119,2,68
+"Approach 3","GI","Days 1-13","health_cur_d11.L","general physical health, day 11, linear",0.018260261427392,3,68
+"Approach 3","GI","Days 1-13","bmi_v2_derived","BMI",0.0129449653699446,4,68
+"Approach 3","GI","Days 1-13","pre_health_d101","return to pre-COVID health, day 10 (yes)",0.00843176301157869,5,68
+"Approach 3","GI","Days 1-13","health_cur_d9.L","general physical health, day 9, linear",0.00733714163139024,6,68
+"Approach 3","GI","Days 1-13","health_cur_d1.L","general physical health, day 1, linear",0,7,68
+"Approach 3","GI","Days 1-13","health_cur_d1.Q","general physical health, day 1, quadratic",0,8,68
+"Approach 3","GI","Days 1-13","health_cur_d1.C","general physical health, day 1, cubic",0,9,68
+"Approach 3","GI","Days 1-13","health_cur_d1^4","general physical health, day 1, degree 4",0,10,68
+"Approach 3","HEENT","Days 1-7","pre_health_d71","return to pre-COVID health, day 7 (yes)",0.467511657808648,1,305
+"Approach 3","HEENT","Days 1-7","runny_nose_d7.L","runny/stuffy nose, day 7, linear",0.312873743938618,2,305
+"Approach 3","HEENT","Days 1-7","prior_infection_sim_derivedPrior Infection","prior COVID-19 infection",0.127672615256466,3,305
+"Approach 3","HEENT","Days 1-7","age_derived","age",0.12422263262885,4,305
+"Approach 3","HEENT","Days 1-7","health_cur_d7.L","general physical health, day 7, linear",0.123048842356342,5,305
+"Approach 3","HEENT","Days 1-7","vax_number","number of COVID-19 vaccinations",0.078511595995486,6,305
+"Approach 3","HEENT","Days 1-7","household_numb","household size",0.0780158032876913,7,305
+"Approach 3","HEENT","Days 1-7","runny_nose_d6.L","runny/stuffy nose, day 6, linear",0.0458585944881693,8,305
+"Approach 3","HEENT","Days 1-7","health_cur_d6.L","general physical health, day 6, linear",0.0388893903034632,9,305
+"Approach 3","HEENT","Days 1-7","taste_none_d6.L","lost/altered taste, day 6, linear",0.0357493610877055,10,305
+"Approach 3","HEENT","Days 1-8","pre_health_d81","return to pre-COVID health, day 8 (yes)",0.312238713224186,1,293
+"Approach 3","HEENT","Days 1-8","pre_health_d71","return to pre-COVID health, day 7 (yes)",0.21476189268327,2,293
+"Approach 3","HEENT","Days 1-8","runny_nose_d8.L","runny/stuffy nose, day 8, linear",0.130682561838993,3,293
+"Approach 3","HEENT","Days 1-8","runny_nose_d7.L","runny/stuffy nose, day 7, linear",0.102716835508117,4,293
+"Approach 3","HEENT","Days 1-8","prior_infection_sim_derivedPrior Infection","prior COVID-19 infection",0.056454540767513,5,293
+"Approach 3","HEENT","Days 1-8","health_cur_d8.L","general physical health, day 8, linear",0.0559151832096965,6,293
+"Approach 3","HEENT","Days 1-8","age_derived","age",0.0558309056160418,7,293
+"Approach 3","HEENT","Days 1-8","ringing_d8.L","ringing in ear(s), day 8, linear",0.0493668848299024,8,293
+"Approach 3","HEENT","Days 1-8","household_numb","household size",0.0349700968846068,9,293
+"Approach 3","HEENT","Days 1-8","runny_nose_d7.Q","runny/stuffy nose, day 7, quadratic",0.0304800426212391,10,293
+"Approach 3","HEENT","Days 1-9","pre_health_d81","return to pre-COVID health, day 8 (yes)",0.208813801618431,1,283
+"Approach 3","HEENT","Days 1-9","pre_health_d91","return to pre-COVID health, day 9 (yes)",0.144951526799598,2,283
+"Approach 3","HEENT","Days 1-9","runny_nose_d9.Q","runny/stuffy nose, day 9, quadratic",0.0881377425400191,3,283
+"Approach 3","HEENT","Days 1-9","runny_nose_d9.L","runny/stuffy nose, day 9, linear",0.0871397740020032,4,283
+"Approach 3","HEENT","Days 1-9","runny_nose_d7.L","runny/stuffy nose, day 7, linear",0.0649433239073535,5,283
+"Approach 3","HEENT","Days 1-9","age_derived","age",0.0602790672371539,6,283
+"Approach 3","HEENT","Days 1-9","taste_none_d9.L","lost/altered taste, day 9, linear",0.0599939490112315,7,283
+"Approach 3","HEENT","Days 1-9","health_cur_d8.L","general physical health, day 8, linear",0.0547695477499689,8,283
+"Approach 3","HEENT","Days 1-9","pre_health_d71","return to pre-COVID health, day 7 (yes)",0.0386592884722426,9,283
+"Approach 3","HEENT","Days 1-9","taste_none_d9.C","lost/altered taste, day 9, cubic",0.0333223572731439,10,283
+"Approach 3","HEENT","Days 1-10","pre_health_d101","return to pre-COVID health, day 10 (yes)",0.345375139554928,1,271
+"Approach 3","HEENT","Days 1-10","runny_nose_d10.L","runny/stuffy nose, day 10, linear",0.22529484474571,2,271
+"Approach 3","HEENT","Days 1-10","runny_nose_d10.Q","runny/stuffy nose, day 10, quadratic",0.0862095018503397,3,271
+"Approach 3","HEENT","Days 1-10","taste_none_d10.L","lost/altered taste, day 10, linear",0.0604817434265605,4,271
+"Approach 3","HEENT","Days 1-10","pre_health_d91","return to pre-COVID health, day 9 (yes)",0.0569051806007364,5,271
+"Approach 3","HEENT","Days 1-10","pre_health_d81","return to pre-COVID health, day 8 (yes)",0.0512408184100671,6,271
+"Approach 3","HEENT","Days 1-10","pre_health_d71","return to pre-COVID health, day 7 (yes)",0.043193224759092,7,271
+"Approach 3","HEENT","Days 1-10","runny_nose_d4.L","runny/stuffy nose, day 4, linear",0.0337037544343552,8,271
+"Approach 3","HEENT","Days 1-10","age_derived","age",0.0288655068832742,9,271
+"Approach 3","HEENT","Days 1-10","taste_none_d9.L","lost/altered taste, day 9, linear",0.0270687795391932,10,271
+"Approach 3","HEENT","Days 1-11","pre_health_d111","return to pre-COVID health, day 11 (yes)",0.913555744722599,1,262
+"Approach 3","HEENT","Days 1-11","pre_health_d101","return to pre-COVID health, day 10 (yes)",0.146294818906725,2,262
+"Approach 3","HEENT","Days 1-11","runny_nose_d11.L","runny/stuffy nose, day 11, linear",0.132130457458037,3,262
+"Approach 3","HEENT","Days 1-11","runny_nose_d8.L","runny/stuffy nose, day 8, linear",0.122574476766905,4,262
+"Approach 3","HEENT","Days 1-11","runny_nose_d11.C","runny/stuffy nose, day 11, cubic",0.111768637428359,5,262
+"Approach 3","HEENT","Days 1-11","taste_none_d10.L","lost/altered taste, day 10, linear",0.0928002452790623,6,262
+"Approach 3","HEENT","Days 1-11","runny_nose_d4.L","runny/stuffy nose, day 4, linear",0.0746468308502595,7,262
+"Approach 3","HEENT","Days 1-11","age_derived","age",0.0745349490023325,8,262
+"Approach 3","HEENT","Days 1-11","pre_health_d71","return to pre-COVID health, day 7 (yes)",0.0680137068914776,9,262
+"Approach 3","HEENT","Days 1-11","health_cur_d11.L","general physical health, day 11, linear",0.0618743367336747,10,262
+"Approach 3","HEENT","Days 1-12","pre_health_d121","return to pre-COVID health, day 12 (yes)",0.516255677777081,1,253
+"Approach 3","HEENT","Days 1-12","pre_health_d111","return to pre-COVID health, day 11 (yes)",0.224484967649454,2,253
+"Approach 3","HEENT","Days 1-12","runny_nose_d12.L","runny/stuffy nose, day 12, linear",0.18606366726603,3,253
+"Approach 3","HEENT","Days 1-12","runny_nose_d12.Q","runny/stuffy nose, day 12, quadratic",0.0784672636266341,4,253
+"Approach 3","HEENT","Days 1-12","runny_nose_d10.C","runny/stuffy nose, day 10, cubic",0.0662102671027213,5,253
+"Approach 3","HEENT","Days 1-12","runny_nose_d4.L","runny/stuffy nose, day 4, linear",0.0611853993029827,6,253
+"Approach 3","HEENT","Days 1-12","runny_nose_d11.C","runny/stuffy nose, day 11, cubic",0.0571642556695245,7,253
+"Approach 3","HEENT","Days 1-12","pre_health_d101","return to pre-COVID health, day 10 (yes)",0.0427678588689434,8,253
+"Approach 3","HEENT","Days 1-12","pre_health_d81","return to pre-COVID health, day 8 (yes)",0.0393171924674375,9,253
+"Approach 3","HEENT","Days 1-12","weight_v2","weight",0.0340664751860847,10,253
+"Approach 3","HEENT","Days 1-13","pre_health_d131","return to pre-COVID health, day 13 (yes)",0.818155804862742,1,244
+"Approach 3","HEENT","Days 1-13","runny_nose_d13.L","runny/stuffy nose, day 13, linear",0.268846151312111,2,244
+"Approach 3","HEENT","Days 1-13","runny_nose_d11.C","runny/stuffy nose, day 11, cubic",0.0787853741919103,3,244
+"Approach 3","HEENT","Days 1-13","runny_nose_d13.C","runny/stuffy nose, day 13, cubic",0.0738760436003356,4,244
+"Approach 3","HEENT","Days 1-13","pre_health_d111","return to pre-COVID health, day 11 (yes)",0.0676851083684835,5,244
+"Approach 3","HEENT","Days 1-13","runny_nose_d10.Q","runny/stuffy nose, day 10, quadratic",0.0507569369195854,6,244
+"Approach 3","HEENT","Days 1-13","runny_nose_d4.L","runny/stuffy nose, day 4, linear",0.0328311746058314,7,244
+"Approach 3","HEENT","Days 1-13","urban_rural_derived2","urbanicity: suburban",0.0311310176000946,8,244
+"Approach 3","HEENT","Days 1-13","runny_nose_d13.Q","runny/stuffy nose, day 13, quadratic",0.0264417496414428,9,244
+"Approach 3","HEENT","Days 1-13","pre_health_d71","return to pre-COVID health, day 7 (yes)",0.0245114862537164,10,244
+"Approach 3","Mental","Days 1-7","pre_health_d71","return to pre-COVID health, day 7 (yes)",0.274561262130737,1,100
+"Approach 3","Mental","Days 1-7","concentration_d5.L","difficulty concentrating, day 5, linear",0.0943219086900353,2,100
+"Approach 3","Mental","Days 1-7","concentration_d7.L","difficulty concentrating, day 7, linear",0.0889967612177134,3,100
+"Approach 3","Mental","Days 1-7","age_derived","age",0.0538560075312853,4,100
+"Approach 3","Mental","Days 1-7","dizzy_d7.L","dizziness/balance issues, day 7, linear",0.0406972321122885,5,100
+"Approach 3","Mental","Days 1-7","memory_d1.C","memory loss, day 1, cubic",0.0389809677749872,6,100
+"Approach 3","Mental","Days 1-7","health_cur_d3^4","general physical health, day 3, degree 4",0.030989605858922,7,100
+"Approach 3","Mental","Days 1-7","concentration_d7.Q","difficulty concentrating, day 7, quadratic",0.030967119038105,8,100
+"Approach 3","Mental","Days 1-7","health_cur_d5.L","general physical health, day 5, linear",0.0284219764918089,9,100
+"Approach 3","Mental","Days 1-7","days_since_symptom_onset","days since symptom onset",0.0255564392078668,10,100
+"Approach 3","Mental","Days 1-8","pre_health_d81","return to pre-COVID health, day 8 (yes)",0.165188093052099,1,95
+"Approach 3","Mental","Days 1-8","concentration_d7.L","difficulty concentrating, day 7, linear",0.0621516394772028,2,95
+"Approach 3","Mental","Days 1-8","concentration_d8.L","difficulty concentrating, day 8, linear",0.0576240923647818,3,95
+"Approach 3","Mental","Days 1-8","health_cur_d7.L","general physical health, day 7, linear",0.0297949694403398,4,95
+"Approach 3","Mental","Days 1-8","health_cur_d7.C","general physical health, day 7, cubic",0.0296219756832885,5,95
+"Approach 3","Mental","Days 1-8","health_cur_d4.C","general physical health, day 4, cubic",0.0231747336440573,6,95
+"Approach 3","Mental","Days 1-8","age_derived","age",0.0222644627927557,7,95
+"Approach 3","Mental","Days 1-8","dizzy_d4.L","dizziness/balance issues, day 4, linear",0.0175727033007302,8,95
+"Approach 3","Mental","Days 1-8","concentration_d8.Q","difficulty concentrating, day 8, quadratic",0.015509388733067,9,95
+"Approach 3","Mental","Days 1-8","concentration_d3.L","difficulty concentrating, day 3, linear",0.0132071631666469,10,95
+"Approach 3","Mental","Days 1-9","pre_health_d81","return to pre-COVID health, day 8 (yes)",0.0961046351099407,1,91
+"Approach 3","Mental","Days 1-9","concentration_d9.Q","difficulty concentrating, day 9, quadratic",0.070630307554953,2,91
+"Approach 3","Mental","Days 1-9","pre_health_d91","return to pre-COVID health, day 9 (yes)",0.0595677311194467,3,91
+"Approach 3","Mental","Days 1-9","age_derived","age",0.0487408226657823,4,91
+"Approach 3","Mental","Days 1-9","vax_number","number of COVID-19 vaccinations",0.0397629771064353,5,91
+"Approach 3","Mental","Days 1-9","health_cur_d9.C","general physical health, day 9, cubic",0.0362217812850089,6,91
+"Approach 3","Mental","Days 1-9","pre_health_d71","return to pre-COVID health, day 7 (yes)",0.0342697117370195,7,91
+"Approach 3","Mental","Days 1-9","concentration_d8.Q","difficulty concentrating, day 8, quadratic",0.0326204319730155,8,91
+"Approach 3","Mental","Days 1-9","concentration_d7.L","difficulty concentrating, day 7, linear",0.0320863086777575,9,91
+"Approach 3","Mental","Days 1-9","concentration_d9.L","difficulty concentrating, day 9, linear",0.0319708369948625,10,91
+"Approach 3","Mental","Days 1-10","pre_health_d101","return to pre-COVID health, day 10 (yes)",0.112278966811197,1,87
+"Approach 3","Mental","Days 1-10","concentration_d10.L","difficulty concentrating, day 10, linear",0.0467474565509407,2,87
+"Approach 3","Mental","Days 1-10","pre_health_d91","return to pre-COVID health, day 9 (yes)",0.0161680536366057,3,87
+"Approach 3","Mental","Days 1-10","age_derived","age",0.0113047150140307,4,87
+"Approach 3","Mental","Days 1-10","concentration_d8.Q","difficulty concentrating, day 8, quadratic",0.0103844680432658,5,87
+"Approach 3","Mental","Days 1-10","pre_health_d81","return to pre-COVID health, day 8 (yes)",0.00970596157485384,6,87
+"Approach 3","Mental","Days 1-10","pre_health_d71","return to pre-COVID health, day 7 (yes)",0.00888661300527981,7,87
+"Approach 3","Mental","Days 1-10","days_since_symptom_onset","days since symptom onset",0.00886904015259325,8,87
+"Approach 3","Mental","Days 1-10","concentration_d10.Q","difficulty concentrating, day 10, quadratic",0.00875383250190523,9,87
+"Approach 3","Mental","Days 1-10","concentration_d8.L","difficulty concentrating, day 8, linear",0.00699060434614704,10,87
+"Approach 3","Mental","Days 1-11","pre_health_d111","return to pre-COVID health, day 11 (yes)",0.00971095843262793,1,84
+"Approach 3","Mental","Days 1-11","concentration_d10.L","difficulty concentrating, day 10, linear",0.00284678653614329,2,84
+"Approach 3","Mental","Days 1-11","memory_d6.C","memory loss, day 6, cubic",0.000695474839414514,3,84
+"Approach 3","Mental","Days 1-11","health_cur_d1.L","general physical health, day 1, linear",0,4,84
+"Approach 3","Mental","Days 1-11","health_cur_d1.Q","general physical health, day 1, quadratic",0,5,84
+"Approach 3","Mental","Days 1-11","health_cur_d1.C","general physical health, day 1, cubic",0,6,84
+"Approach 3","Mental","Days 1-11","health_cur_d1^4","general physical health, day 1, degree 4",0,7,84
+"Approach 3","Mental","Days 1-11","health_cur_d2.L","general physical health, day 2, linear",0,8,84
+"Approach 3","Mental","Days 1-11","health_cur_d2.Q","general physical health, day 2, quadratic",0,9,84
+"Approach 3","Mental","Days 1-11","health_cur_d2.C","general physical health, day 2, cubic",0,10,84
+"Approach 3","Mental","Days 1-12","pre_health_d121","return to pre-COVID health, day 12 (yes)",0.0893592655658722,1,80
+"Approach 3","Mental","Days 1-12","pre_health_d101","return to pre-COVID health, day 10 (yes)",0.0265514084836468,2,80
+"Approach 3","Mental","Days 1-12","concentration_d10.L","difficulty concentrating, day 10, linear",0.0243456993252039,3,80
+"Approach 3","Mental","Days 1-12","pre_health_d111","return to pre-COVID health, day 11 (yes)",0.018174430471845,4,80
+"Approach 3","Mental","Days 1-12","age_derived","age",0.00951567307347432,5,80
+"Approach 3","Mental","Days 1-12","pre_health_d91","return to pre-COVID health, day 9 (yes)",0.00767540321103297,6,80
+"Approach 3","Mental","Days 1-12","concentration_d7.Q","difficulty concentrating, day 7, quadratic",0.00745576282497495,7,80
+"Approach 3","Mental","Days 1-12","pre_health_d81","return to pre-COVID health, day 8 (yes)",0.00514865746663418,8,80
+"Approach 3","Mental","Days 1-12","health_cur_d10.L","general physical health, day 10, linear",0.0047551580122672,9,80
+"Approach 3","Mental","Days 1-12","health_cur_d12^4","general physical health, day 12, degree 4",0.0036821955058258,10,80
+"Approach 3","Mental","Days 1-13","pre_health_d131","return to pre-COVID health, day 13 (yes)",0.690571863929947,1,77
+"Approach 3","Mental","Days 1-13","pre_health_d111","return to pre-COVID health, day 11 (yes)",0.196019391541357,2,77
+"Approach 3","Mental","Days 1-13","pre_health_d101","return to pre-COVID health, day 10 (yes)",0.119615417215731,3,77
+"Approach 3","Mental","Days 1-13","concentration_d10.L","difficulty concentrating, day 10, linear",0.100014885863313,4,77
+"Approach 3","Mental","Days 1-13","pre_health_d121","return to pre-COVID health, day 12 (yes)",0.0788018649274653,5,77
+"Approach 3","Mental","Days 1-13","health_cur_d12^4","general physical health, day 12, degree 4",0.0714359478904055,6,77
+"Approach 3","Mental","Days 1-13","age_derived","age",0.0444128347875236,7,77
+"Approach 3","Mental","Days 1-13","concentration_d12.L","difficulty concentrating, day 12, linear",0.0392434553714929,8,77
+"Approach 3","Mental","Days 1-13","concentration_d10.Q","difficulty concentrating, day 10, quadratic",0.0332460357360058,9,77
+"Approach 3","Mental","Days 1-13","concentration_d12.Q","difficulty concentrating, day 12, quadratic",0.0232804457040189,10,77
+"Approach 3","Other","Days 1-7","pre_health_d71","return to pre-COVID health, day 7 (yes)",0.0303287600535293,1,43
+"Approach 3","Other","Days 1-7","pre_health_d61","return to pre-COVID health, day 6 (yes)",0.02100499011143,2,43
+"Approach 3","Other","Days 1-7","age_derived","age",0.0175651937782721,3,43
+"Approach 3","Other","Days 1-7","health_cur_d6.Q","general physical health, day 6, quadratic",0.0169222467730558,4,43
+"Approach 3","Other","Days 1-7","health_cur_d5^4","general physical health, day 5, degree 4",0.0148398842998282,5,43
+"Approach 3","Other","Days 1-7","health_cur_d6^4","general physical health, day 6, degree 4",0.0136280314845228,6,43
+"Approach 3","Other","Days 1-7","vax_number","number of COVID-19 vaccinations",0.0131504171051432,7,43
+"Approach 3","Other","Days 1-7","days_since_symptom_onset","days since symptom onset",0.0110334681162914,8,43
+"Approach 3","Other","Days 1-7","tachycardia_d7.L","heart palpitations, day 7, linear",0.0109800172449891,9,43
+"Approach 3","Other","Days 1-7","health_cur_d5.Q","general physical health, day 5, quadratic",0.00952403345903338,10,43
+"Approach 3","Other","Days 1-8","pre_health_d71","return to pre-COVID health, day 7 (yes)",0.0555348035129832,1,41
+"Approach 3","Other","Days 1-8","covid_symp2_v2___141","first COVID-19 symptom: loss of smell",0.00764972390606999,2,41
+"Approach 3","Other","Days 1-8","pre_health_d81","return to pre-COVID health, day 8 (yes)",0.00699319298061111,3,41
+"Approach 3","Other","Days 1-8","chest_pain_d1.Q","chest pain, day 1, quadratic",0.0046842031226289,4,41
+"Approach 3","Other","Days 1-8","health_cur_d8.Q","general physical health, day 8, quadratic",0.00457135635064688,5,41
+"Approach 3","Other","Days 1-8","covid_symp2_v2___101","first COVID-19 symptom: diarrhea",0.00370669015825204,6,41
+"Approach 3","Other","Days 1-8","household_numb","household size",0.00364860479731294,7,41
+"Approach 3","Other","Days 1-8","chest_pain_d3.C","chest pain, day 3, cubic",0.00348863437226633,8,41
+"Approach 3","Other","Days 1-8","chest_pain_d2.C","chest pain, day 2, cubic",0.00344134837661575,9,41
+"Approach 3","Other","Days 1-8","tachycardia_d5.L","heart palpitations, day 5, linear",0.00289765675552189,10,41
+"Approach 3","Other","Days 1-9","pre_health_d81","return to pre-COVID health, day 8 (yes)",0.190724960504434,1,39
+"Approach 3","Other","Days 1-9","pre_health_d71","return to pre-COVID health, day 7 (yes)",0.16668357872046,2,39
+"Approach 3","Other","Days 1-9","tachycardia_d9.L","heart palpitations, day 9, linear",0.0892681536766199,3,39
+"Approach 3","Other","Days 1-9","pre_health_d91","return to pre-COVID health, day 9 (yes)",0.056138596091515,4,39
+"Approach 3","Other","Days 1-9","urban_rural_derived3","urbanicity: rural",0.0301439475077085,5,39
+"Approach 3","Other","Days 1-9","pre_health_d61","return to pre-COVID health, day 6 (yes)",0.0197861108642358,6,39
+"Approach 3","Other","Days 1-9","health_cur_d1.L","general physical health, day 1, linear",0,7,39
+"Approach 3","Other","Days 1-9","health_cur_d1.Q","general physical health, day 1, quadratic",0,8,39
+"Approach 3","Other","Days 1-9","health_cur_d1.C","general physical health, day 1, cubic",0,9,39
+"Approach 3","Other","Days 1-9","health_cur_d1^4","general physical health, day 1, degree 4",0,10,39
+"Approach 3","Other","Days 1-10","pre_health_d91","return to pre-COVID health, day 9 (yes)",0.174385190010071,1,36
+"Approach 3","Other","Days 1-10","pre_health_d101","return to pre-COVID health, day 10 (yes)",0.172102172962493,2,36
+"Approach 3","Other","Days 1-10","pre_health_d61","return to pre-COVID health, day 6 (yes)",0.0873047516991695,3,36
+"Approach 3","Other","Days 1-10","pre_health_d71","return to pre-COVID health, day 7 (yes)",0.0496794472241567,4,36
+"Approach 3","Other","Days 1-10","health_cur_d6.Q","general physical health, day 6, quadratic",0.0478156802968846,5,36
+"Approach 3","Other","Days 1-10","health_cur_d8.C","general physical health, day 8, cubic",0.0429780234893163,6,36
+"Approach 3","Other","Days 1-10","chest_pain_d2.C","chest pain, day 2, cubic",0.0409616791746683,7,36
+"Approach 3","Other","Days 1-10","bmi_v2_derived","BMI",0.0353164408976833,8,36
+"Approach 3","Other","Days 1-10","`vaxcat_sim_derived'Vaccinated, missing vaccine date'`","vaccine type: Vaccinated, missing vaccine date",0.0320713564287871,9,36
+"Approach 3","Other","Days 1-10","health_cur_d1.L","general physical health, day 1, linear",0,10,36
+"Approach 3","Other","Days 1-11","pre_health_d111","return to pre-COVID health, day 11 (yes)",0.0486915248653127,1,36
+"Approach 3","Other","Days 1-11","pre_health_d101","return to pre-COVID health, day 10 (yes)",0.0160731120009182,2,36
+"Approach 3","Other","Days 1-11","pre_health_d91","return to pre-COVID health, day 9 (yes)",0.0121006960721893,3,36
+"Approach 3","Other","Days 1-11","health_cur_d11.L","general physical health, day 11, linear",0.00772239827266377,4,36
+"Approach 3","Other","Days 1-11","`vaxcat_sim_derived'Vaccinated, missing vaccine date'`","vaccine type: Vaccinated, missing vaccine date",0.00644272693898529,5,36
+"Approach 3","Other","Days 1-11","pre_health_d81","return to pre-COVID health, day 8 (yes)",0.006241993047297,6,36
+"Approach 3","Other","Days 1-11","pre_health_d71","return to pre-COVID health, day 7 (yes)",0.0057820984446961,7,36
+"Approach 3","Other","Days 1-11","chest_pain_d1.Q","chest pain, day 1, quadratic",0.00488935948427146,8,36
+"Approach 3","Other","Days 1-11","health_cur_d9.L","general physical health, day 9, linear",0.00355294482627263,9,36
+"Approach 3","Other","Days 1-11","health_cur_d9.C","general physical health, day 9, cubic",0.00347831875034091,10,36
+"Approach 3","Other","Days 1-12","pre_health_d121","return to pre-COVID health, day 12 (yes)",0.325089070833091,1,33
+"Approach 3","Other","Days 1-12","pre_health_d111","return to pre-COVID health, day 11 (yes)",0.146979366739591,2,33
+"Approach 3","Other","Days 1-12","pre_health_d71","return to pre-COVID health, day 7 (yes)",0.044131416093671,3,33
+"Approach 3","Other","Days 1-12","pre_health_d91","return to pre-COVID health, day 9 (yes)",0.0254478413950313,4,33
+"Approach 3","Other","Days 1-12","pre_health_d81","return to pre-COVID health, day 8 (yes)",0.0253758240829815,5,33
+"Approach 3","Other","Days 1-12","household_numb","household size",0.0155582622004052,6,33
+"Approach 3","Other","Days 1-12","age_derived","age",0.0119786412511585,7,33
+"Approach 3","Other","Days 1-12","pre_health_d61","return to pre-COVID health, day 6 (yes)",0.0115800133172536,8,33
+"Approach 3","Other","Days 1-12","health_cur_d8.L","general physical health, day 8, linear",0.00827450255129599,9,33
+"Approach 3","Other","Days 1-12","pre_health_d101","return to pre-COVID health, day 10 (yes)",0.00708806415963354,10,33
+"Approach 3","Other","Days 1-13","pre_health_d131","return to pre-COVID health, day 13 (yes)",0.507587051019073,1,32
+"Approach 3","Other","Days 1-13","pre_health_d121","return to pre-COVID health, day 12 (yes)",0.440690260380507,2,32
+"Approach 3","Other","Days 1-13","pre_health_d111","return to pre-COVID health, day 11 (yes)",0.161503445357084,3,32
+"Approach 3","Other","Days 1-13","health_cur_d11.C","general physical health, day 11, cubic",0.07055600034073,4,32
+"Approach 3","Other","Days 1-13","pre_health_d81","return to pre-COVID health, day 8 (yes)",0.0525595105718821,5,32
+"Approach 3","Other","Days 1-13","health_cur_d11.L","general physical health, day 11, linear",0.0342849420849234,6,32
+"Approach 3","Other","Days 1-13","tingling_d1.C","sensations in legs, day 1, cubic",0.0285345377633348,7,32
+"Approach 3","Other","Days 1-13","covid_symp2_v2___81","first COVID-19 symptom: body/muscle aches",0.0217119992012158,8,32
+"Approach 3","Other","Days 1-13","health_cur_d8.L","general physical health, day 8, linear",0.0215533849841449,9,32
+"Approach 3","Other","Days 1-13","pre_health_d71","return to pre-COVID health, day 7 (yes)",0.0180665207153652,10,32

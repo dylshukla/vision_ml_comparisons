@@ -5,7 +5,15 @@
 # and dense fit), here()/getwd(), and that the data files exist.
 # Exit status 0 = everything required is present; 1 = something is missing.
 
-PROJECT_ROOT <- Sys.getenv("VISION_ROOT", "/proj/xihaoli_lab/users/ddshukla/VISION")
+PROJECT_ROOT <- Sys.getenv("VISION_ROOT", unset = NA)
+if (is.na(PROJECT_ROOT)) {
+  if (file.exists("code/cluster/cluster_env.sh")) {
+    PROJECT_ROOT <- getwd()   # run interactively from the project root
+  } else {
+    stop("VISION_ROOT is not set. Run `source code/cluster/cluster_env.sh` ",
+         "or start R from the project root.")
+  }
+}
 setwd(PROJECT_ROOT)                        # BEFORE library(here): here() fixes its root at load
 if (!file.exists(".here")) file.create(".here")
 
@@ -45,14 +53,15 @@ if (requireNamespace("here", quietly = TRUE)) {
   stamp("here::here(): ", here::here())
   if (normalizePath(here::here()) != normalizePath(getwd())) flag("here() does not resolve to the project root")
 }
-for (f in c("code/vision_wide.R", "code/cluster/cluster_setup.R",
+for (f in c("code/vision_wide.R", "code/xgb_early_stopping.R", "code/feature_labels.R",
+            "code/cluster/cluster_setup.R",
             "data/base_dat_deidentified.csv",
             "data/final_acute_dataset_deliverable_deidentified.csv")) {
   ok <- file.exists(f); stamp(sprintf("%-45s %s", f, ifelse(ok, "found", "MISSING")))
   if (!ok) flag(paste("file missing:", f))
 }
-# Longleaf holds de-identified data ONLY. The crosswalk, the .sas7bdat files and
-# the old identified CSVs stay on Sapphire; flag them if they turn up here.
+# The cluster holds de-identified data ONLY. The crosswalk, the .sas7bdat files and
+# the old identified CSVs stay on the secure data server; flag them if they turn up here.
 identifiable <- c(list.files(".", recursive = TRUE, ignore.case = TRUE,
                              pattern = "crosswalk|\\.sas7bdat$"),
                   if (dir.exists("crosswalk")) "crosswalk/",
@@ -60,7 +69,7 @@ identifiable <- c(list.files(".", recursive = TRUE, ignore.case = TRUE,
                     file.exists(c("data/base_dat.csv", "data/final_acute_dataset_deliverable.csv"))])
 identifiable <- identifiable[!grepl("^(rds|results|figures|slurm_out)/", identifiable)]
 if (length(identifiable)) {
-  flag(paste("identifiable file(s) found on Longleaf -- remove them:",
+  flag(paste("identifiable file(s) found on the cluster -- remove them:",
              paste(identifiable, collapse = ", ")))
 }
 for (d in c("rds", "results", "figures", "slurm_out")) {
@@ -111,6 +120,6 @@ if (length(problems) == 0) {
   cat("ALL CHECKS PASSED\n"); quit(save = "no", status = 0)
 } else {
   cat(length(problems), "problem(s):\n"); cat(paste0(" - ", problems, "\n"), sep = "")
-  if (!keras_ok) cat("\nkeras3/TF failed: Priority 1 (LSTM/MLP) is BLOCKED -- see the Longleaf walkthrough, Python/keras3 setup step.\n")
+  if (!keras_ok) cat("\nkeras3/TF failed: Priority 1 (LSTM/MLP) is BLOCKED -- check the Python/keras3 setup (setup_cluster_env.sh).\n")
   quit(save = "no", status = 1)
 }

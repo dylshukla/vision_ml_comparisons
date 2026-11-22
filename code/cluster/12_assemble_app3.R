@@ -14,7 +14,15 @@
 # Does NOT load keras3.
 # Usage: Rscript --vanilla code/cluster/12_assemble_app3.R [--strict]
 
-PROJECT_ROOT <- Sys.getenv("VISION_ROOT", "/proj/xihaoli_lab/users/ddshukla/VISION")
+PROJECT_ROOT <- Sys.getenv("VISION_ROOT", unset = NA)
+if (is.na(PROJECT_ROOT)) {
+  if (file.exists("code/cluster/cluster_env.sh")) {
+    PROJECT_ROOT <- getwd()   # run interactively from the project root
+  } else {
+    stop("VISION_ROOT is not set. Run `source code/cluster/cluster_env.sh` ",
+         "or start R from the project root.")
+  }
+}
 setwd(PROJECT_ROOT)
 if (!file.exists(".here")) file.create(".here")
 
@@ -134,7 +142,7 @@ results_lstm <- results_mlp <- best_lstm <- best_mlp <- classical_summ <- list()
 history_rows <- list()
 
 for (key in SUBGROUP_KEYS) {
-  proc <- procs[[key]]; lab <- proc$label
+  proc <- procs[[key]]; lab <- SUBGROUPS[[key]]$label   # label from the current definitions
   log_msg("---- ", lab, " ----")
 
   if (cls_ok) {
@@ -174,6 +182,9 @@ results_lstm   <- bind_or_null(results_lstm);   best_lstm <- bind_or_null(best_l
 results_mlp    <- bind_or_null(results_mlp);    best_mlp  <- bind_or_null(best_mlp)
 classical_summ <- bind_or_null(classical_summ)
 
+for (x in list(classical_summ, results_mlp, results_lstm)) {
+  if (!is.null(x)) stopifnot(!any(as.character(x$subgroup) == "NVD"))
+}
 if (!is.null(classical_summ)) write_tbl(classical_summ, "app3_classical_summary")
 if (!is.null(results_mlp))  { write_tbl(results_mlp,  "app3_results_table_mlp");  write_tbl(best_mlp,  "app3_best_mlp_by_window") }
 if (!is.null(results_lstm)) { write_tbl(results_lstm, "app3_results_table_lstm"); write_tbl(best_lstm, "app3_best_lstm_by_window") }
@@ -183,7 +194,10 @@ if (length(history_rows)) write_tbl(bind_rows(history_rows), "app3_lstm_history_
 # 3. Combined summary + figures
 # ══════════════════════════════════════════════════════════════════════════════
 if (!is.null(classical_summ) || !is.null(best_mlp) || !is.null(best_lstm)) {
+  # cohort labels come from the 08 run; relabel from the current definitions
+  cohort$subgroup <- unname(SUBGROUP_LABELS[cohort$key])
   app3_summary <- build_app3_summary(classical_summ, best_mlp, best_lstm, cohort)
+  stopifnot(!any(as.character(app3_summary$subgroup) == "NVD"))
   write_tbl(app3_summary, "app3_combined_summary")
 
   # Figures

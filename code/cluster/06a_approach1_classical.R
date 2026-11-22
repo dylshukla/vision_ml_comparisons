@@ -1,5 +1,6 @@
 # 06a_approach1_classical.R -- Approach 1 (single window): elastic net, random
-#                              forest (ranger, 500 trees), XGBoost.
+#                              forest (ranger, 1000 trees), XGBoost with
+#                              hold-out early stopping. Grids: classical_grids().
 #
 # The three models run in ONE job in the Rmd's order on purpose: the XGBoost
 # chunk has no set.seed() of its own, so its CV folds depend on the RNG state
@@ -9,9 +10,19 @@
 #
 # Reads:  rds/approach1_sets.rds (test_traditional_wide already backfilled in 01)
 # Writes: rds/approach1/approach1_classical.rds, results/approach1_xgb_varimp.csv,
-#         figures/method1_roc_{enet,rf,xgb}.png
+#         results/approach1_xgb_shap_mean_abs.csv, figures/method1_roc_{enet,rf,xgb}.png
+#
+# Test-set probabilities always use the "Yes" column (the positive class).
 
-PROJECT_ROOT <- Sys.getenv("VISION_ROOT", "/proj/xihaoli_lab/users/ddshukla/VISION")
+PROJECT_ROOT <- Sys.getenv("VISION_ROOT", unset = NA)
+if (is.na(PROJECT_ROOT)) {
+  if (file.exists("code/cluster/cluster_env.sh")) {
+    PROJECT_ROOT <- getwd()   # run interactively from the project root
+  } else {
+    stop("VISION_ROOT is not set. Run `source code/cluster/cluster_env.sh` ",
+         "or start R from the project root.")
+  }
+}
 setwd(PROJECT_ROOT)
 if (!file.exists(".here")) file.create(".here")
 
@@ -43,10 +54,8 @@ save_roc_png <- function(roc_obj, file, main) {
 
 # ── logistic regression (elastic net), 5-fold cv ─────────────────────────────
 log_msg("elastic net")
-enet_grid <- expand.grid(
-    alpha  = c(0.1, 0.25, 0.5, 0.75, 0.9, 1.0),
-    lambda = exp(seq(log(1e-4), log(1), length = 50))
-  )
+grids <- classical_grids()          # shared with Approaches 2 and 3 (vision_wide.R)
+enet_grid <- grids$enet
 
 ctrl <- trainControl(
   method = "cv",
@@ -79,7 +88,7 @@ print(best_row_enet[, c("ROC","Sens","Spec")])
 pred_classes_enet <- predict(enet_model, newdata = test_traditional_wide)
 print(confusionMatrix(pred_classes_enet, test_traditional_wide$sym_yn_d14))
 
-probs_enet <- predict(enet_model, newdata = test_traditional_wide, type = "prob")[, 1]
+probs_enet <- predict(enet_model, newdata = test_traditional_wide, type = "prob")[, "Yes"]
 roc_obj_enet <- roc(response = test_traditional_wide$sym_yn_d14, predictor = probs_enet)
 save_roc_png(roc_obj_enet, "method1_roc_enet.png", "Elastic net (Approach 1)")
 print(auc(roc_obj_enet))
@@ -90,7 +99,7 @@ cv_auc_se_enet <- sd(enet_rs$ROC)      / sqrt(nrow(enet_rs))
 cv_acc_enet    <- mean(enet_rs$Accuracy)
 cv_acc_se_enet <- sd(enet_rs$Accuracy) / sqrt(nrow(enet_rs))
 
-enet_prob <- predict(enet_model, test_traditional_wide, type = "prob")[,2]
+enet_prob <- predict(enet_model, test_traditional_wide, type = "prob")[, "Yes"]
 enet_pred <- predict(enet_model, test_traditional_wide)
 
 enet_roc      <- roc(response = test_traditional_wide$sym_yn_d14, predictor = probs_enet)
@@ -113,11 +122,8 @@ enet_summary <- data.frame(
 log_msg("random forest (ranger)")
 set.seed(6174)
 
-rf_grid <- expand.grid(
-  mtry = c(8, 10, 12),
-  splitrule = "gini",
-  min.node.size = c(1, 5, 10)
-)
+rf_grid <- cap_mtry_grid(grids$rf_ranger, sym_yn_d14 ~ . - id, train_traditional_wide,
+                         label = "Approach 1")
 
 rf_model <- train(
   sym_yn_d14 ~ . - id,
@@ -126,9 +132,12 @@ rf_model <- train(
   trControl = ctrl,
   tuneGrid = rf_grid,
   metric = "ROC",
-  num.trees = 500
+  num.trees = grids$rf_num_trees
 )
 print(rf_model)
+rf_oob <- rf_model$finalModel$prediction.error    # OOB error of the final forest (ranger)
+log_msg("random forest OOB prediction error at ", rf_model$finalModel$num.trees, " trees: ",
+        signif(rf_oob, 4))
 
 best_rf <- rf_model$results[
   rf_model$results$mtry == rf_model$bestTune$mtry,
@@ -138,7 +147,7 @@ print(best_rf[, c("ROC", "Sens", "Spec")])
 pred_classes_rf <- predict(rf_model, newdata = test_traditional_wide)
 print(confusionMatrix(pred_classes_rf, test_traditional_wide$sym_yn_d14))
 
-probs_rf <- predict(rf_model, newdata = test_traditional_wide, type = "prob")[, 1]
+probs_rf <- predict(rf_model, newdata = test_traditional_wide, type = "prob")[, "Yes"]
 roc_obj_rf <- roc(response = test_traditional_wide$sym_yn_d14, predictor = probs_rf)
 save_roc_png(roc_obj_rf, "method1_roc_rf.png", "Random forest (Approach 1)")
 print(auc(roc_obj_rf))
@@ -149,7 +158,7 @@ cv_auc_se_rf <- sd(rf_rs$ROC)      / sqrt(nrow(rf_rs))
 cv_acc_rf    <- mean(rf_rs$Accuracy)
 cv_acc_se_rf <- sd(rf_rs$Accuracy) / sqrt(nrow(rf_rs))
 
-rf_prob <- predict(rf_model, test_traditional_wide, type = "prob")[,2]
+rf_prob <- predict(rf_model, test_traditional_wide, type = "prob")[, "Yes"]
 rf_pred <- predict(rf_model, test_traditional_wide)
 
 rf_roc      <- roc(response = test_traditional_wide$sym_yn_d14, predictor = probs_rf)
@@ -170,20 +179,12 @@ rf_summary <- data.frame(
 
 # ── xgboost (no set.seed in the Rmd chunk -- see header) ──────────────────────
 log_msg("xgboost")
-xgb_grid <- expand.grid(
-  nrounds = c(100, 200),
-  max_depth = c(3, 6),
-  eta = c(0.025, 0.05, 0.1),
-  gamma = 0,
-  colsample_bytree = c(0.7, 1.0),
-  min_child_weight = 1,
-  subsample = c(0.8, 1.0)
-)
+xgb_grid <- grids$xgb               # 1,296 rows; rounds chosen by early stopping
 
 xgb_model <- train(
   sym_yn_d14 ~ . - id,
   data = train_traditional_wide,
-  method = "xgbTree",
+  method = make_xgb_es_model(),
   trControl = ctrl,
   tuneGrid = xgb_grid,
   metric = "ROC",
@@ -191,14 +192,17 @@ xgb_model <- train(
 )
 
 best_xgb <- xgb_model$results[which.max(xgb_model$results$ROC), ]
-print(best_xgb[, c("nrounds","max_depth","eta","colsample_bytree","subsample","ROC","Sens","Spec")])
+print(best_xgb[, c("max_depth","eta","min_child_weight","gamma","colsample_bytree","subsample","ROC","Sens","Spec")])
+xgb_best_it <- xgb_best_iter(xgb_model)
+log_msg("XGBoost selected rounds (early stopping): ", xgb_best_it,
+        if (xgb_best_it >= ES_MAX_ROUNDS) "  ** at the 1000-round ceiling **" else "")
 best_params_xgb <- xgb_model$results[which.max(xgb_model$results$ROC), ]
 print(mean(xgb_model$resample$Accuracy))
 
 pred_classes_xgb <- predict(xgb_model, newdata = test_traditional_wide)
 print(confusionMatrix(pred_classes_xgb, test_traditional_wide$sym_yn_d14))
 
-probs_xgb <- predict(xgb_model, newdata = test_traditional_wide, type = "prob")[, 1]
+probs_xgb <- predict(xgb_model, newdata = test_traditional_wide, type = "prob")[, "Yes"]
 roc_obj_xgb <- roc(response = test_traditional_wide$sym_yn_d14, predictor = probs_xgb)
 save_roc_png(roc_obj_xgb, "method1_roc_xgb.png", "XGBoost (Approach 1)")
 print(auc(roc_obj_xgb))
@@ -209,7 +213,7 @@ cv_auc_se_xgb <- sd(xgb_rs$ROC)      / sqrt(nrow(xgb_rs))
 cv_acc_xgb    <- mean(xgb_rs$Accuracy)
 cv_acc_se_xgb <- sd(xgb_rs$Accuracy) / sqrt(nrow(xgb_rs))
 
-xgb_prob <- predict(xgb_model, test_traditional_wide, type = "prob")[,2]
+xgb_prob <- predict(xgb_model, test_traditional_wide, type = "prob")[, "Yes"]
 xgb_pred <- predict(xgb_model, test_traditional_wide)
 
 xgb_roc      <- roc(response = test_traditional_wide$sym_yn_d14, predictor = probs_xgb)
@@ -233,11 +237,24 @@ print(vi)
 write.csv(data.frame(feature = rownames(vi$importance), vi$importance, row.names = NULL),
           file.path(DIRS$results, "approach1_xgb_varimp.csv"), row.names = FALSE)
 
+# test-set SHAP (log-odds) for the selected XGBoost model. A failed additivity
+# or probability check is recorded, the fits are still saved, and the job then
+# exits with an error so the failure is reviewed.
+shap_app1 <- tryCatch(xgb_shap_test(xgb_model, test_traditional_wide),
+                      error = function(e) list(error = conditionMessage(e)))
+if (is.null(shap_app1$error)) {
+  write.csv(data.frame(feature = names(shap_app1$mean_abs), mean_abs_shap = unname(shap_app1$mean_abs),
+                       n_test = shap_app1$n_test),
+            file.path(DIRS$results, "approach1_xgb_shap_mean_abs.csv"), row.names = FALSE)
+}
+
 model_results_baseline <- rbind(enet_summary, rf_summary, xgb_summary)
 print(model_results_baseline)
 
 save_rds_atomic(list(enet_summary = enet_summary, rf_summary = rf_summary, xgb_summary = xgb_summary,
                      model_results_baseline = model_results_baseline,
-                     enet_model = enet_model, rf_model = rf_model, xgb_model = xgb_model),
+                     enet_model = enet_model, rf_model = rf_model, xgb_model = xgb_model,
+                     xgb_best_iter = xgb_best_it, xgb_shap = shap_app1, rf_oob = rf_oob),
                 app1_file)
+if (!is.null(shap_app1$error)) stop("SHAP check failed for Approach 1 XGBoost: ", shap_app1$error)
 log_msg("06a_approach1_classical.R done")

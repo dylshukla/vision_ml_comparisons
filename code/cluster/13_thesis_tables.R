@@ -1,5 +1,5 @@
 # 13_thesis_tables.R -- every number for Tables 4, 5, 6, 7, 8 and A1 of
-#                       shukla_dylan_manuscript_draft.docx, from saved outputs
+#                       the manuscript draft, from saved outputs
 #                       only (no model is refit). Tables 1-3 are static text;
 #                       the figures come from the earlier assemble scripts.
 #
@@ -20,13 +20,21 @@
 #   tableA1_sens_spec.csv
 #   xgb_varimp_top10_long.csv      top 10 for every XGBoost model (for checking)
 #
-# Copy that folder to your Mac and run make_thesis_tables_docx.R to get the
-# Word tables. The folder holds summary numbers only -- no participant rows.
+# make_thesis_tables_docx.R builds the formatted Word tables from that folder.
+# The folder holds summary numbers only -- no participant rows.
 #
 # Usage (from the project root):  sbatch code/cluster/13_thesis_tables.sh
 #   or interactively:             Rscript --vanilla code/cluster/13_thesis_tables.R
 
-PROJECT_ROOT <- Sys.getenv("VISION_ROOT", "/proj/xihaoli_lab/users/ddshukla/VISION")
+PROJECT_ROOT <- Sys.getenv("VISION_ROOT", unset = NA)
+if (is.na(PROJECT_ROOT)) {
+  if (file.exists("code/cluster/cluster_env.sh")) {
+    PROJECT_ROOT <- getwd()   # run interactively from the project root
+  } else {
+    stop("VISION_ROOT is not set. Run `source code/cluster/cluster_env.sh` ",
+         "or start R from the project root.")
+  }
+}
 setwd(PROJECT_ROOT)
 
 suppressPackageStartupMessages({
@@ -44,7 +52,7 @@ save_csv <- function(df, name) {
 }
 
 SUB_KEYS   <- c("flu", "heent", "nvd", "mental", "other")       # thesis column order
-SUB_LABELS <- c(flu = "Flu", heent = "HEENT", nvd = "NVD", mental = "Mental", other = "Other")
+SUB_LABELS <- c(flu = "Flu", heent = "HEENT", nvd = "GI", mental = "Mental", other = "Other")
 WINDOWS    <- paste0("Days 1-", 7:13)
 TOP_A4 <- 10; TOP_A56 <- 3
 BIG_MARK <- ""   # thousands separator in Table 5 ("" -> 3201, as in the manuscript; "," -> 3,201)
@@ -53,82 +61,10 @@ BIG_MARK <- ""   # thousands separator in Table 5 ("" -> 3201, as in the manuscr
 window_label <- function(nm) paste0("Days 1-", sub("^final_traditional_df_1", "", nm))
 
 # ══════════════════════════════════════════════════════════════════════════════
-# Feature labels (extends label_feature() from 08_xgb_varimp.R with the
-# Approach 3 symptom items, coded 1-4 = No/Mild/Moderate/Severe as ordered
-# factors, so caret names them e.g. cough_d7.L / .Q / .C)
+# Feature labels: label_feature() lives in code/feature_labels.R (shared with
+# 08_xgb_varimp.R and 14_xgb_shap.R)
 # ══════════════════════════════════════════════════════════════════════════════
-first_symptom <- c(
-  "1" = "fever", "2" = "shortness of breath", "3" = "runny nose", "4" = "cough",
-  "5" = "chills", "6" = "headache", "7" = "sore throat", "8" = "body/muscle aches",
-  "9" = "fatigue", "10" = "diarrhea", "11" = "nausea/vomiting",
-  "12" = "stuffy nose/congestion", "13" = "loss of taste", "14" = "loss of smell",
-  "15" = "other")
-
-symptom_item <- c(
-  fever = "fever", sob_rest = "shortness of breath at rest",
-  sob_activity = "shortness of breath with activity", cough = "cough", chills = "chills",
-  headache = "headache", sore_throat = "sore throat", pain = "body pain/muscle aches",
-  weakness = "weakness", joint = "joint pain", fatigue = "fatigue",
-  nausea = "nausea", vomit = "vomiting", diarrhea = "diarrhea",
-  runny_nose = "runny/stuffy nose", taste_none = "lost/altered taste",
-  smell_none = "lost/altered smell", ringing = "ringing in ear(s)", vision = "blurry vision",
-  concentration = "difficulty concentrating", memory = "memory loss",
-  dizzy = "dizziness/balance issues", tachycardia = "heart palpitations",
-  chest_pain = "chest pain", rash = "skin rash", tingling = "sensations in legs")
-
-contrast_tag <- c(L = "linear", Q = "quadratic", C = "cubic")
-
-label_feature <- function(f) {
-  f <- gsub("`", "", f)
-
-  poly <- NA_character_
-  if (grepl("\\.(L|Q|C)$", f)) {
-    poly <- contrast_tag[[sub(".*\\.", "", f)]]; f <- sub("\\.(L|Q|C)$", "", f)
-  } else if (grepl("\\^[0-9]+$", f)) {
-    poly <- paste0("degree ", sub(".*\\^", "", f)); f <- sub("\\^[0-9]+$", "", f)
-  }
-  add_poly <- function(x) if (is.na(poly)) x else paste0(x, ", ", poly)
-
-  if (grepl("^pre_health_d", f)) {
-    if (is.na(poly)) {                       # 0/1 factor: dummy is pre_health_d<day>1
-      day <- sub("1$", "", sub("^pre_health_d", "", f))
-      return(sprintf("return to pre-COVID health, day %s (yes)", day))
-    }
-    return(add_poly(sprintf("return to pre-COVID health, day %s", sub("^pre_health_d", "", f))))
-  }
-  if (grepl("^health_cur_d\\d+$", f)) {
-    return(add_poly(sprintf("general physical health, day %s", sub("^health_cur_d", "", f))))
-  }
-  sym_re <- paste0("^(", paste(names(symptom_item), collapse = "|"), ")_d(\\d+)$")
-  if (grepl(sym_re, f)) {
-    item <- sub(sym_re, "\\1", f); day <- sub(sym_re, "\\2", f)
-    return(add_poly(sprintf("%s, day %s", symptom_item[[item]], day)))
-  }
-  if (grepl("^covid_symp2_v2___\\d+", f)) {
-    k <- sub("^covid_symp2_v2___", "", f); k <- substr(k, 1, nchar(k) - 1)
-    return(sprintf("first COVID-19 symptom: %s", first_symptom[[k]]))
-  }
-
-  fixed <- c(
-    age_derived = "age", bmi_v2_derived = "BMI", weight_v2 = "weight",
-    sex_birth2 = "sex at birth (male)",
-    "prior_infection_sim_derivedPrior Infection" = "prior COVID-19 infection",
-    household_numb = "household size", covid_care = "ED/urgent care/provider visits",
-    vax_number = "number of COVID-19 vaccinations", vax_yn1 = "vaccinated",
-    current_smoke_vape_derived1 = "current smoking/vaping",
-    former_smoke_vape_derived1 = "former smoking/vaping",
-    treat_yn1 = "other treatment medications", prevention_yn1 = "preventative medications",
-    hosp1 = "hospitalized (current episode)", covid_symp_v21 = "COVID-19 symptoms, past 7 days",
-    urban_rural_derived2 = "urbanicity: level 2", urban_rural_derived3 = "urbanicity: level 3")
-  if (f %in% names(fixed)) return(add_poly(fixed[[f]]))
-
-  pre <- c(race_ethn_derived = "race/ethnicity: ", comorbidity_derived = "comorbidity: ",
-           vaxcat_sim_derived = "vaccine type: ")
-  for (p in names(pre)) if (startsWith(f, p)) {
-    return(paste0(pre[[p]], gsub("^'|'$", "", substring(f, nchar(p) + 1))))
-  }
-  add_poly(f)   # unknown: keep the raw name so nothing is hidden
-}
+source(file.path("code", "feature_labels.R"))
 
 # importance data.frame (feature, Overall) -> top-n long table
 top_n_tbl <- function(imp, n, approach, subgroup = NA_character_, window = NA_character_) {
@@ -192,7 +128,7 @@ cls <- read.csv(file.path("results", "approach3", "app3_classical_summary.csv"))
   left_join(select(cohort, key, window_label, pos_test, neg_test) %>%
               mutate(key = as.character(key), window_label = as.character(window_label)),
             by = c("key", "window_label"))
-stopifnot(!anyNA(cls$pos_test))
+stopifnot(!anyNA(cls$pos_test), !any(cls$subgroup == "NVD"))
 
 near_int <- function(x) abs(x - round(x)) < 1e-6
 ok_swap  <- near_int(cls$Sensitivity * cls$neg_test) & near_int(cls$Specificity * cls$pos_test)
@@ -289,7 +225,8 @@ if (length(unlabelled)) say("NOTE no readable label for: ", paste(unlabelled, co
 # Table 5 -- baseline characteristics, recent-infection cohort (inc_answers == 1),
 # the population every model was trained on.
 # Format follows gtsummary defaults used in vision_eda.Rmd:
-#   mean (SD) to 2 dp; n/N (p%) with p to 1 dp below 10% and 0 dp otherwise.
+#   mean (SD) to 2 dp; n (p%) with p to 1 dp below 10% and 0 dp otherwise
+#   (p is computed among non-missing values).
 # ══════════════════════════════════════════════════════════════════════════════
 base_all <- read.csv(file.path("data", "base_dat_deidentified.csv"), header = TRUE)
 need <- c("inc_answers", "age_derived", "sex_birth", "bmi_v2_derived", "race_ethn_derived",
@@ -312,7 +249,7 @@ for (v in c("sex_birth", "current_smoke_vape_derived", "covid_symp_v2", "vax_yn"
 big  <- function(x) format(x, big.mark = BIG_MARK, scientific = FALSE, trim = TRUE)
 pct  <- function(n, d) { p <- 100 * n / d
   ifelse(p > 0 & p < 0.1, "<0.1", ifelse(p < 10, sprintf("%.1f", p), sprintf("%.0f", p))) }
-npct <- function(n, d) sprintf("%s/%s (%s%%)", big(n), big(d), pct(n, d))
+npct <- function(n, d) sprintf("%s (%s%%)", big(n), pct(n, d))   # percent among non-missing (d)
 blank_na <- function(x) { x <- trimws(as.character(x)); x[x == ""] <- NA; x }
 
 rows <- list()
@@ -357,11 +294,12 @@ add_cat("Comorbidity", base$comorbidity_derived,
         c("COPD/Lung Disease", "Diabetes", "Hypertension", "Multiple",
           "Other Single Comorbidity", "None"))
 add_yes("Recent COVID Symptoms", base$covid_symp_v2)
-add_yes("Vaccination Status (y/n)", base$vax_yn)
+add_yes("COVID-19 Vaccination (y/n)", base$vax_yn)
 
 table3 <- do.call(rbind, rows)
 attr_n <- sprintf("n = %s", big(N))
 table3 <- rbind(data.frame(Characteristic = "Characteristic", Value = attr_n, level = -1), table3)
 save_csv(table3, "table5_baseline.csv")
 
-say("done -- copy ", out_dir, "/ to your Mac and run make_thesis_tables_docx.R")
+stopifnot(!any(grepl("/", table3$Value[table3$level >= 0], fixed = TRUE)))
+say("done -- tables written to ", out_dir, "/; next step: make_thesis_tables_docx.R")

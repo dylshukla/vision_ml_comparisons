@@ -14,7 +14,15 @@
 # Usage: Rscript --vanilla code/cluster/07_assemble.R [--strict]
 #        --strict exits with status 1 if anything is missing.
 
-PROJECT_ROOT <- Sys.getenv("VISION_ROOT", "/proj/xihaoli_lab/users/ddshukla/VISION")
+PROJECT_ROOT <- Sys.getenv("VISION_ROOT", unset = NA)
+if (is.na(PROJECT_ROOT)) {
+  if (file.exists("code/cluster/cluster_env.sh")) {
+    PROJECT_ROOT <- getwd()   # run interactively from the project root
+  } else {
+    stop("VISION_ROOT is not set. Run `source code/cluster/cluster_env.sh` ",
+         "or start R from the project root.")
+  }
+}
 setwd(PROJECT_ROOT)
 if (!file.exists(".here")) file.create(".here")
 
@@ -43,6 +51,19 @@ save_fig <- function(plot, name, width, height, ...) {
          dpi = 300, bg = "white", ...)
   log_msg("  wrote figures/", name)
 }
+
+# Bar charts on a 0-1 axis stop exactly at 1.0 (the top tick). Value labels
+# above the SE bars may run past the panel top (clip off) into this reserved
+# space (pt): LABEL_PAD_BAR for the 3.0-3.5 mm labels, LABEL_PAD_A1 for the
+# 5.5 mm labels of the Approach 1 figure. One value per figure.
+LABEL_PAD_BAR <- 16
+LABEL_PAD_A1  <- 24
+# Line plots with a data-driven range: no padding above the top when it is 1.0
+lstm_y_axis <- function(y_lim) list(
+  scale_y_continuous(expand = expansion(mult = c(0.05, if (y_lim[2] >= 1) 0 else 0.05))),
+  coord_cartesian(ylim = y_lim, clip = "off"))
+bar_y_axis <- function() list(scale_y_continuous(breaks = seq(0, 1.0, by = 0.1)),
+                              coord_cartesian(ylim = c(0, 1), expand = FALSE, clip = "off"))
 
 win_info <- need_file(file.path(DIRS$rds, "window_info.rds"))
 lstm_windows <- win_info$lstm_windows; mlp_windows <- win_info$mlp_windows
@@ -173,21 +194,18 @@ if (lstm_ok) {
     geom_text(aes(y = AUC + AUC_SD, label = sprintf("%.3f", AUC)),
               position = position_dodge(width = 0.8), vjust = -0.8, size = 3.5, fontface = "bold") +
     geom_hline(yintercept = 0.5, linetype = "dashed", color = "grey50") +
-    scale_y_continuous(limits = c(
-      max(0,   min(plot_df$AUC - plot_df$AUC_SD) - 0.02),
-      min(1,   max(plot_df$AUC + plot_df$AUC_SD) + 0.02)
-    )) +
+    lstm_y_axis(c(max(0, min(plot_df$AUC - plot_df$AUC_SD) - 0.02),
+                  min(1, max(plot_df$AUC + plot_df$AUC_SD) + 0.02))) +
     labs(x = "Observation Window",y = "AUC") +
     theme_bw(base_size = 13) +
     theme(plot.title = element_text(face = "bold"),
+          plot.margin = margin(t = 5.5 + LABEL_PAD_BAR, r = 5.5, b = 5.5, l = 5.5),
           panel.grid.major.x = element_blank(), panel.grid.minor.x = element_blank())
   save_fig(p_lstm_auc, "method2_lstm_test_auc.png", width = 12, height = 5)
 
-  make_lstm_plot <- function(plot_df, y_col, sd_col, y_label, title, color) {
+  make_lstm_plot <- function(plot_df, y_col, sd_col, y_label, title, color, y_lim) {
     plot_df <- plot_df %>%
       rename(Y = all_of(y_col), Y_SD = all_of(sd_col))
-    y_lo <- max(0, min(plot_df$Y - plot_df$Y_SD, na.rm = TRUE) - 0.02)
-    y_hi <- min(1, max(plot_df$Y + plot_df$Y_SD, na.rm = TRUE) + 0.02)
     ggplot(plot_df, aes(x = window_label, y = Y, group = 1)) +
       geom_line(color = color, linewidth = 0.8) +
       geom_errorbar(aes(ymin = Y - Y_SD, ymax = Y + Y_SD),
@@ -196,11 +214,12 @@ if (lstm_ok) {
       geom_text(aes(y = Y + Y_SD, label = sprintf("%.3f", Y)),
                 vjust = -0.8, size = 5, fontface = "bold") +
       geom_hline(yintercept = 0.5, linetype = "dashed", color = "grey50") +
-      scale_y_continuous(limits = c(y_lo, y_hi)) +
+      lstm_y_axis(y_lim) +
       labs(x = "Observation Window", y = y_label, title = title) +
       theme_bw(base_size = 13) +
       theme(
-        plot.title         = element_text(face = "bold", hjust = 0.5,size = 16),
+        plot.title         = element_text(face = "bold", hjust = 0.5,size = 16,
+                                          margin = margin(b = LABEL_PAD_BAR)),
         panel.grid.major.x = element_blank(),
         panel.grid.minor.x = element_blank(),
         axis.text    = element_text(size = 12),
@@ -219,10 +238,14 @@ if (lstm_ok) {
                             levels = paste0("Days 1-", 7:13))
     )
 
-  p_cv_auc   <- make_lstm_plot(plot_df_lstm, "CV_AUC", "CV_AUC_SD", y_label = "AUC", title = "CV AUC", color = "steelblue")
-  p_test_auc <- make_lstm_plot(plot_df_lstm, "AUC", "AUC_SD", y_label = "AUC", title = "Test AUC", color = "darkorange")
-  p_cv_acc   <- make_lstm_plot(plot_df_lstm, "CV_Acc", "CV_Acc_SD", y_label = "Accuracy", title = "CV Accuracy", color = "steelblue")
-  p_test_acc <- make_lstm_plot(plot_df_lstm, "Acc", "Acc_SD", y_label = "Accuracy", title = "Test Accuracy", color = "darkorange")
+  # one y-range shared by the four panels
+  lstm_vals <- with(plot_df_lstm, c(CV_AUC - CV_AUC_SD, CV_AUC + CV_AUC_SD, AUC - AUC_SD, AUC + AUC_SD,
+                                    CV_Acc - CV_Acc_SD, CV_Acc + CV_Acc_SD, Acc - Acc_SD, Acc + Acc_SD))
+  lstm_lim <- c(max(0, min(lstm_vals, na.rm = TRUE) - 0.02), min(1, max(lstm_vals, na.rm = TRUE) + 0.02))
+  p_cv_auc   <- make_lstm_plot(plot_df_lstm, "CV_AUC", "CV_AUC_SD", y_label = "AUC", title = "CV AUC", color = "steelblue", y_lim = lstm_lim)
+  p_test_auc <- make_lstm_plot(plot_df_lstm, "AUC", "AUC_SD", y_label = "AUC", title = "Test AUC", color = "darkorange", y_lim = lstm_lim)
+  p_cv_acc   <- make_lstm_plot(plot_df_lstm, "CV_Acc", "CV_Acc_SD", y_label = "Accuracy", title = "CV Accuracy", color = "steelblue", y_lim = lstm_lim)
+  p_test_acc <- make_lstm_plot(plot_df_lstm, "Acc", "Acc_SD", y_label = "Accuracy", title = "Test Accuracy", color = "darkorange", y_lim = lstm_lim)
 
   panel <- (p_cv_auc | p_test_auc) /
            (p_cv_acc | p_test_acc)
@@ -425,7 +448,7 @@ if (cls_ok) {
   write_tbl(cv_results, "classical_app2_cv_folds")
 
   bar_colors <- c("Elastic Net" = "#4E79A7", "Random Forest" = "#59A14F", "XGBoost" = "#E15759")
-  simple_bar <- function(y, se, ylab, ymax, err_lw) {
+  simple_bar <- function(y, se, ylab, err_lw) {
     model_results$summary %>% window_label_map() %>%
       ggplot(aes(x = window_label, y = .data[[y]], fill = model)) +
       geom_col(position = position_dodge(width = 0.8), width = 0.7) +
@@ -434,19 +457,20 @@ if (cls_ok) {
       geom_text(aes(y = .data[[y]] + .data[[se]], label = sprintf("%.3f", .data[[y]])),
                 position = position_dodge(width = 0.8), vjust = -0.5, size = 3.5, fontface = "bold") +
       scale_fill_manual(values = bar_colors) +
-      scale_y_continuous(limits = c(0, ymax), breaks = seq(0, 1.0, by = 0.1), oob = scales::squish) +
+      bar_y_axis() +
       labs(x = "Observation Window", y = ylab, fill = "Model") +
       theme_bw(base_size = 13) +
-      theme(legend.position = "top", panel.grid.major.x = element_blank())
+      theme(legend.position = "top", panel.grid.major.x = element_blank(),
+            legend.box.spacing = unit(5.5 + LABEL_PAD_BAR, "pt"))
   }
   # the four displayed-only Rmd bar charts (fig.width = 12, default height 5)
-  save_fig(simple_bar("CV_Accuracy", "CV_Accuracy_SE", "Cross Validation Accuracy", 1.05, 0.7),
+  save_fig(simple_bar("CV_Accuracy", "CV_Accuracy_SE", "Cross Validation Accuracy", 0.7),
            "method2_classical_cv_accuracy.png", width = 12, height = 5)
-  save_fig(simple_bar("CV_AUC", "CV_AUC_SE", "Cross Validation AUC", 1.05, 0.7),
+  save_fig(simple_bar("CV_AUC", "CV_AUC_SE", "Cross Validation AUC", 0.7),
            "method2_classical_cv_auc.png", width = 12, height = 5)
-  save_fig(simple_bar("AUC", "AUC_SE", "Test AUC", 1.00, 0.7),
+  save_fig(simple_bar("AUC", "AUC_SE", "Test AUC", 0.7),
            "method2_classical_test_auc.png", width = 12, height = 5)
-  save_fig(simple_bar("Accuracy", "Accuracy_SE", "Test Accuracy", 1.00, 0.6),
+  save_fig(simple_bar("Accuracy", "Accuracy_SE", "Test Accuracy", 0.6),
            "method2_classical_test_accuracy.png", width = 12, height = 5)
 
   plot_data <- model_results$summary %>% window_label_map()
@@ -464,11 +488,12 @@ if (cls_ok) {
             label = sprintf("%.3f", .data[[metric_col]])),
         position = position_dodge(width = 0.8), vjust = -0.5, size = 3.0, fontface = "bold") +
       scale_fill_manual(values = model_colors, name = "Model") +
-      scale_y_continuous(limits = c(0, 1.0), breaks = seq(0, 1.0, by = 0.1), oob = scales::squish) +
+      bar_y_axis() +
       labs(title = plot_title, x = "Observation Window", y = y_label) +
       theme_bw(base_size = 13) +
       theme(
-        plot.title         = element_text(size = 15, face = "bold", hjust = 0.5),
+        plot.title         = element_text(size = 15, face = "bold", hjust = 0.5,
+                                          margin = margin(b = LABEL_PAD_BAR)),
         legend.position    = "bottom",
         legend.title       = element_text(size = 15),
         legend.text        = element_text(size = 14),
@@ -512,7 +537,8 @@ if (app1_ok) {
       panel.grid.major.x = element_blank(), panel.grid.minor = element_blank(),
       axis.title.x = element_blank(), axis.title.y = element_text(size = 14),
       axis.text = element_text(size = 14), legend.title = element_blank(),
-      legend.position = "none", plot.title = element_text(face = "bold", hjust = 0.5)
+      legend.position = "none",
+      plot.title = element_text(face = "bold", hjust = 0.5, margin = margin(b = LABEL_PAD_A1))
     )
   acc_long <- model_results_baseline %>%
     pivot_longer(cols = c(CV_Accuracy, Test_Accuracy), names_to = "Type", values_to = "Accuracy") %>%
@@ -522,7 +548,7 @@ if (app1_ok) {
     mutate(SE = ifelse(Type == "CV_AUC", CV_AUC_SE, Test_AUC_SE))
   fill_scale_auc <- scale_fill_manual(values = c("CV_AUC" = "#4E79A7", "Test_AUC" = "#F28E2B"))
   fill_scale_acc <- scale_fill_manual(values = c("CV_Accuracy" = "#4E79A7", "Test_Accuracy" = "#F28E2B"))
-  y_scale <- scale_y_continuous(limits = c(0, 1.05), breaks = seq(0, 1.0, by = 0.1), oob = scales::squish)
+  y_scale <- bar_y_axis()
   dodge <- position_dodge(width = 0.7)
   bar1 <- function(df, type, yvar, fill_scale, ylab, title) {
     df %>% filter(Type == type) %>%

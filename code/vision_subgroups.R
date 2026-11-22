@@ -9,7 +9,8 @@
 #   2. building each subgroup's acute + baseline inputs (Approach 2 features
 #      plus that subgroup's symptom items);
 #   3. symptom encoding that mirrors the Approach 2 conventions
-#      (classical: ordered factor, like health_cur; MLP / LSTM: raw 1-4);
+#      (classical: ordered factor, like health_cur; MLP / LSTM: 1-4 codes,
+#      z-scored at fit time);
 #   4. per-cell sample-size bookkeeping and small-cell flags;
 #   5. the plotting helpers shared by 12_assemble_app3.R and vision_subgroups.Rmd.
 #
@@ -26,7 +27,7 @@ SUBGROUPS <- list(
                 symptoms = c("fever", "sob_rest", "sob_activity", "cough", "chills",
                              "headache", "sore_throat", "pain", "weakness", "joint",
                              "fatigue")),
-  nvd    = list(label = "NVD",    gate = "nvd_acute_yn",
+  nvd    = list(label = "GI",     gate = "nvd_acute_yn",
                 symptoms = c("nausea", "vomit", "diarrhea")),
   heent  = list(label = "HEENT",  gate = "heent_acute_yn",
                 symptoms = c("runny_nose", "taste_none", "smell_none", "ringing", "vision")),
@@ -39,6 +40,13 @@ SUBGROUP_KEYS   <- names(SUBGROUPS)
 SUBGROUP_LABELS <- vapply(SUBGROUPS, `[[`, character(1), "label")
 SYMPTOM_LEVELS  <- c("No", "Mild", "Moderate", "Severe")
 
+# Approach 3 symptom stems must be in the deep-learning scaling list (checked
+# whenever vision_wide.R is loaded; the table/figure scripts 14 and 15 source
+# this file on its own and never scale anything)
+if (exists("DL_SYMPTOM_STEMS")) {
+  stopifnot(setequal(unlist(lapply(SUBGROUPS, `[[`, "symptoms")), DL_SYMPTOM_STEMS))
+}
+
 # Acute and baseline feature sets: IDENTICAL to Approach 2 (01_preprocess.R),
 # so a subgroup model differs from Approach 2 only by (a) its participants and
 # (b) the added symptom items.
@@ -50,7 +58,7 @@ APP2_BASELINE_VARS <- c(
   "current_smoke_vape_derived", "former_smoke_vape_derived", "hosp", "inc_answers",
   "prior_infection_sim_derived", "urban_rural_derived", "vax_number",
   "vaxcat_sim_derived", paste0("covid_symp2_v2___", 1:15), "prevention_yn",
-  "sex_birth", "household_numb", "treat_yn"
+  "sex_birth", "household_numb", "treat_yn", "days_since_symptom_onset"
 )
 
 # ── 2. Gate filling ───────────────────────────────────────────────────────────
@@ -140,8 +148,9 @@ preprocess_traditional_app3 <- function(df, symptoms, seed = 6174) {
   pp$test  <- encode_symptoms_ordinal(pp$test,  symptoms)
   pp
 }
-# MLP and LSTM: symptoms stay numeric 1-4 (as health_cur does on those paths),
-# so preprocess_mlp() and preprocess_lstm() are used unchanged.
+# MLP and LSTM: symptoms stay numeric 1-4 through preprocessing (as health_cur
+# does) and are z-scored, pooled across days, inside run_mlp_keras() /
+# run_lstm_model(); preprocess_mlp() and preprocess_lstm() are used unchanged.
 
 # ── 5. Cell sizes and flags ───────────────────────────────────────────────────
 #' Counts for one processed train/test pair
@@ -159,7 +168,7 @@ cell_counts <- function(pair, k = 5, target_col = "sym_yn_d14") {
   )
 }
 
-#' Small-cell rule (Dylan's choice: run every cell, flag the small ones)
+#' Small-cell rule: every cell is run and small cells are flagged.
 #'   insufficient : the code cannot run -- fewer than k cases of a class in
 #'                  training (stratified k-fold CV needs >= 1 per fold) or fewer
 #'                  than 2 of a class in test (no ROC / bootstrap). Not fitted.
@@ -334,8 +343,17 @@ prep_plot_data <- function(summ) {
   # small-cell flags are reported only in the CSV outputs, never on figures
 }
 
-#' Grouped bar chart of one metric across windows, one subgroup
-subgroup_bar_plot <- function(d, metric, se, y_label, title, text_size = 3.0) {
+#' Room (pt) above the panel for the rotated value labels: the full length of a
+#' bold "0.903" label at `text_size` (mm), plus a little clearance. The panel
+#' stops at exactly 1.0 and labels near the top run into this space.
+bar_label_pad <- function(text_size) ceiling(text_size * 5 * 0.62 * ggplot2::.pt + 4)
+
+#' Grouped bar chart of one metric across windows, one subgroup.
+#' The y-axis runs to 1.10 with ticks only up to 1.0; the rotated labels sit inside
+#' the panel, clear of the top border (clip off is kept for safety). Every panel of
+#' a figure uses the same text_size and therefore the same label_pad.
+subgroup_bar_plot <- function(d, metric, se, y_label, title, text_size = 3.0,
+                              label_pad = bar_label_pad(text_size)) {
   ggplot(d, aes(x = window_label, y = .data[[metric]], fill = model)) +
     geom_col(position = position_dodge(width = 0.85), width = 0.8) +
     geom_errorbar(aes(ymin = .data[[metric]] - .data[[se]], ymax = .data[[metric]] + .data[[se]]),
@@ -347,10 +365,12 @@ subgroup_bar_plot <- function(d, metric, se, y_label, title, text_size = 3.0) {
               hjust = 0, size = text_size, fontface = "bold", angle = 90) +
     scale_fill_manual(values = MODEL_COLORS, name = "Model", drop = FALSE) +
     scale_x_discrete(drop = FALSE) +
-    scale_y_continuous(limits = c(0, 1.2), breaks = seq(0, 1, 0.1), oob = scales::squish) +
+    scale_y_continuous(breaks = seq(0, 1, 0.1)) +
+    coord_cartesian(ylim = c(0, 1.10), expand = FALSE, clip = "off") +
     labs(title = title, x = "Observation Window", y = y_label) +
     theme_bw(base_size = 13) +
-    theme(plot.title = element_text(size = 15, face = "bold", hjust = 0.5),
+    theme(plot.title = element_text(size = 15, face = "bold", hjust = 0.5,
+                                    margin = margin(b = label_pad)),
           legend.position = "bottom", panel.grid.major.x = element_blank(),
           axis.text = element_text(size = 12), axis.title = element_text(size = 14))
 }
@@ -364,7 +384,7 @@ subgroup_panel <- function(summ, label) {
   p4 <- subgroup_bar_plot(d, "Accuracy",    "Accuracy_SE",    "Test Accuracy", paste(label, "- Test Accuracy"))
   (p1 | p2) / (p3 | p4) +
     plot_layout(guides = "collect") &
-    # no title, subtitle or footnote (Dylan's preference): panel titles carry
+    # No title, subtitle or footnote; panel titles carry
     # "<subgroup> - <metric>"; the small-cell rule goes in the thesis caption
     
     theme(legend.position = "bottom")
@@ -387,7 +407,9 @@ subgroup_grid <- function(summ, family = c("AUC", "Accuracy"), type = c("line", 
       geom_point(size = 2.2) +
       scale_colour_manual(values = MODEL_COLORS, name = "Model", drop = FALSE) +
       scale_x_discrete(drop = FALSE) +
-      scale_y_continuous(limits = c(y_lo, 1), breaks = seq(0, 1, 0.1)) +
+      scale_y_continuous(breaks = seq(0, 1, 0.1)) +
+      # shared y_lo across the grid; the panel ends exactly at 1.0
+      coord_cartesian(ylim = c(y_lo, 1), expand = FALSE, clip = "off") +
       labs(title = paste(lbl, "-", ttl), x = "Observation Window", y = ttl) +
       theme_bw(base_size = 11) +
       theme(panel.grid.minor = element_blank(), legend.position = "bottom",
@@ -441,7 +463,20 @@ mlp_lstm_data <- function(summ) {
            subgroup = factor(as.character(subgroup), levels = SUBGROUP_LABELS))
 }
 
-mlp_lstm_line_plot <- function(d, y_var, se_var, y_label, title, label_size = 3.2) {
+#' y-range shared by every panel of one MLP vs LSTM figure: the extent of
+#' value +/- SE over all of the figure's metrics, rounded out to 0.05, top capped
+#' at 1.0
+mlp_lstm_y_range <- function(d, metrics) {
+  v <- unlist(lapply(metrics, function(m) c(d[[m]] - d[[paste0(m, "_SE")]],
+                                            d[[m]] + d[[paste0(m, "_SE")]])))
+  v <- v[is.finite(v)]
+  c(max(0, floor(min(v) / 0.05) * 0.05), min(1, ceiling(max(v) / 0.05) * 0.05))
+}
+MLP_LSTM_PAD_TOP    <- 14   # pt under the title, for MLP labels above the top error bars
+MLP_LSTM_PAD_BOTTOM <- 14   # pt above the window tick labels, for LSTM labels below
+
+mlp_lstm_line_plot <- function(d, y_var, se_var, y_label, title, label_size = 3.2,
+                               y_range = mlp_lstm_y_range(d, y_var)) {
   dodge <- position_dodge(width = 0.5)
   d <- d %>%
     mutate(y = .data[[y_var]], se = .data[[se_var]],
@@ -455,12 +490,17 @@ mlp_lstm_line_plot <- function(d, y_var, se_var, y_label, title, label_size = 3.
               position = dodge, size = label_size, show.legend = FALSE, na.rm = TRUE) +
     scale_x_discrete(drop = FALSE) +
     scale_color_discrete(drop = FALSE) +
-    scale_y_continuous(expand = expansion(mult = 0.10)) +
+    # y fixed to y_range with no y padding; x keeps the default discrete padding
+    # so the dodged end-window labels stay inside the panel border
+    scale_y_continuous(expand = c(0, 0)) +
+    coord_cartesian(ylim = y_range, clip = "off") +
     labs(title = title, x = "Observation Window", y = y_label, color = "Model") +
     theme_bw() +
-    theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 11),
+    theme(axis.text.x = element_text(angle = 45, hjust = 1, size = 11,
+                                     margin = margin(t = MLP_LSTM_PAD_BOTTOM)),
           axis.text.y = element_text(size = 11),
-          plot.title  = element_text(hjust = 0.5, size = 14, face = "bold"),
+          plot.title  = element_text(hjust = 0.5, size = 14, face = "bold",
+                                     margin = margin(b = MLP_LSTM_PAD_TOP)),
           axis.title  = element_text(size = 14),
           legend.position = "bottom",
           legend.text  = element_text(size = 14),
@@ -470,10 +510,11 @@ mlp_lstm_line_plot <- function(d, y_var, se_var, y_label, title, label_size = 3.
 #' 2x2 MLP vs LSTM panel for one subgroup (12 x 10 in, like Approach 2)
 subgroup_mlp_lstm_panel <- function(summ, label) {
   d <- mlp_lstm_data(summ) %>% filter(subgroup == label)
-  p1 <- mlp_lstm_line_plot(d, "CV_AUC",      "CV_AUC_SE",      "AUC",      paste(label, "- CV AUC"))
-  p2 <- mlp_lstm_line_plot(d, "AUC",         "AUC_SE",         "AUC",      paste(label, "- Test AUC"))
-  p3 <- mlp_lstm_line_plot(d, "CV_Accuracy", "CV_Accuracy_SE", "Accuracy", paste(label, "- CV Accuracy"))
-  p4 <- mlp_lstm_line_plot(d, "Accuracy",    "Accuracy_SE",    "Accuracy", paste(label, "- Test Accuracy"))
+  yr <- mlp_lstm_y_range(d, c("CV_AUC", "AUC", "CV_Accuracy", "Accuracy"))   # one range, four panels
+  p1 <- mlp_lstm_line_plot(d, "CV_AUC",      "CV_AUC_SE",      "AUC",      paste(label, "- CV AUC"),        y_range = yr)
+  p2 <- mlp_lstm_line_plot(d, "AUC",         "AUC_SE",         "AUC",      paste(label, "- Test AUC"),      y_range = yr)
+  p3 <- mlp_lstm_line_plot(d, "CV_Accuracy", "CV_Accuracy_SE", "Accuracy", paste(label, "- CV Accuracy"),   y_range = yr)
+  p4 <- mlp_lstm_line_plot(d, "Accuracy",    "Accuracy_SE",    "Accuracy", paste(label, "- Test Accuracy"), y_range = yr)
   (p1 | p2) / (p3 | p4) + plot_layout(guides = "collect") &
     theme(legend.position = "bottom")
 }
@@ -483,10 +524,11 @@ mlp_lstm_grid <- function(summ, family = c("AUC", "Accuracy")) {
   family <- match.arg(family)
   d <- mlp_lstm_data(summ)
   cv <- paste0("CV_", family)
+  yr <- mlp_lstm_y_range(d, c(cv, family))          # one range for the whole grid
   plots <- unlist(lapply(SUBGROUP_LABELS, function(lbl) {
     dd <- filter(d, subgroup == lbl)
-    list(mlp_lstm_line_plot(dd, cv,     paste0(cv, "_SE"),     family, paste(lbl, "- CV", family)),
-         mlp_lstm_line_plot(dd, family, paste0(family, "_SE"), family, paste(lbl, "- Test", family)))
+    list(mlp_lstm_line_plot(dd, cv,     paste0(cv, "_SE"),     family, paste(lbl, "- CV", family),   y_range = yr),
+         mlp_lstm_line_plot(dd, family, paste0(family, "_SE"), family, paste(lbl, "- Test", family), y_range = yr))
   }), recursive = FALSE)
   wrap_plots(plots, ncol = 2) + plot_layout(guides = "collect") &
     theme(legend.position = "bottom")

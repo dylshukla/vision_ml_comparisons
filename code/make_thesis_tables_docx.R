@@ -1,17 +1,12 @@
-# make_thesis_tables_docx.R -- run on your Mac (step 2 of 2).
+# make_thesis_tables_docx.R -- run locally, after 13_thesis_tables.R (step 2 of 2).
 #
-# Turns the CSVs written on Longleaf by 13_thesis_tables.R into one Word file,
-# thesis_tables.docx, with Tables 4, 5, 6, 7, 8 and A1 in manuscript order.
-# Copy each table into shukla_dylan_manuscript_draft.docx.
+# Turns the CSVs written on the cluster by 13_thesis_tables.R into one Word file,
+# thesis_tables.docx, with Tables 4, 5, 6, 7, 8 and A1 in manuscript order
 #
 # One-time setup:  install.packages(c("flextable", "officer"))
 #
 # Usage:
-#   1. Copy the folder from Longleaf, e.g.
-#        scp -r ddshukla@longleaf.unc.edu:/proj/xihaoli_lab/users/ddshukla/VISION/results/thesis_tables \
-#            ~/2026-10-12_thesis_results/results/
-#   2. Rscript make_thesis_tables_docx.R ~/2026-10-12_thesis_results/results/thesis_tables
-#      (or set in_dir below and source() it in RStudio)
+#   1. Rscript code/make_thesis_tables_docx.R results/thesis_tables or source locally
 #   Output: <in_dir>/thesis_tables.docx
 
 suppressPackageStartupMessages({
@@ -19,8 +14,9 @@ suppressPackageStartupMessages({
   library(officer)
 })
 
+PROJECT_ROOT <- Sys.getenv("VISION_ROOT", ".")
 args   <- commandArgs(trailingOnly = TRUE)
-in_dir <- if (length(args) >= 1) args[1] else "~/2026-10-12_thesis_results/results/thesis_tables"
+in_dir <- if (length(args) >= 1) args[1] else file.path(PROJECT_ROOT, "results", "thesis_tables")
 in_dir <- path.expand(in_dir)
 out    <- file.path(in_dir, if (length(args) >= 2) args[2] else "thesis_tables.docx")
 
@@ -74,7 +70,7 @@ t3 <- rd("table5_baseline.csv")
 hdr <- t3[t3$level == -1, ]; t3 <- t3[t3$level != -1, ]
 ft3 <- flextable(t3[, c("Characteristic", "Value")]) |>
   set_header_labels(Characteristic = "Characteristic", Value = paste0(hdr$Value, "\u00b9")) |>
-  add_footer_lines("\u00b9 Mean (SD); n/N (%)")
+  add_footer_lines("\u00b9 Mean (SD); n (%)")
 ft3 <- style(ft3) |>
   padding(i = which(t3$level == 1), j = 1, padding.left = 14) |>
   font(fontname = FONT, part = "footer") |> fontsize(size = SIZE - 1, part = "footer")

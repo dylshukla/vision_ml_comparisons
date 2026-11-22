@@ -1,0 +1,16 @@
+"path","window","n_train","n_test"
+"classical/MLP","approach1",1977,495
+"classical/MLP","final_traditional_df_17",1477,371
+"classical/MLP","final_traditional_df_18",1417,356
+"classical/MLP","final_traditional_df_19",1369,343
+"classical/MLP","final_traditional_df_110",1317,331
+"classical/MLP","final_traditional_df_111",1272,319
+"classical/MLP","final_traditional_df_112",1218,306
+"classical/MLP","final_traditional_df_113",1178,296
+"LSTM","final_lstm_df_17",1477,371
+"LSTM","final_lstm_df_18",1417,356
+"LSTM","final_lstm_df_19",1369,343
+"LSTM","final_lstm_df_110",1317,331
+"LSTM","final_lstm_df_111",1272,319
+"LSTM","final_lstm_df_112",1218,306
+"LSTM","final_lstm_df_113",1178,296

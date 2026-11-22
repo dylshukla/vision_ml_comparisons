@@ -1,13 +1,13 @@
 ---
 title: "vision_eda"
-author: "Dylan Shukla"
+author: "<author>"
 date: "2025-11-24"
 output: html_document
 ---
 ## Setting Up
 ```{r setup, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
-knitr::opts_knit$set(root.dir = "/Users/dylan/thesis")
+knitr::opts_knit$set(root.dir = here::here())
 ```
 
 ```{r, message=FALSE}
@@ -21,7 +21,7 @@ library(xfun)
 ```
 
 ```{r}
-source("code/vision_wide.R")
+source(here("code", "vision_wide.R"))
 
 baseline_df <- read.csv("data/base_dat.csv", header = T,row.names = 1)
 acute_df <- read.csv("data/final_acute_dataset_deliverable.csv",header = T)

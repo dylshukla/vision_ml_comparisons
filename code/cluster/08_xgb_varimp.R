@@ -17,7 +17,7 @@
 # Usage (from the project root):  sbatch code/cluster/08_xgb_varimp.sh
 #   or interactively:             Rscript --vanilla code/cluster/08_xgb_varimp.R
 
-PROJECT_ROOT <- Sys.getenv("VISION_ROOT", "/proj/xihaoli_lab/users/ddshukla/VISION")
+PROJECT_ROOT <- Sys.getenv("VISION_ROOT", ".")
 setwd(PROJECT_ROOT)
 
 suppressPackageStartupMessages({

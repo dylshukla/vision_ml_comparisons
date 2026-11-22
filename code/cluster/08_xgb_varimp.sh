@@ -1,6 +1,6 @@
 #!/bin/bash
 # XGBoost top-10 feature importance for Approach 1 + all Approach 2 windows.
-# Reads saved fits only (no training). LONGLEAF version.
+# Reads saved fits only (no training). Cluster version.
 #SBATCH --job-name=vis_vi
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1
@@ -10,7 +10,7 @@
 
 # Submit from the project root: sbatch code/cluster/08_xgb_varimp.sh
 if [ ! -f code/cluster/cluster_env.sh ]; then
-  echo "ERROR: submit from the VISION project root (cd /proj/xihaoli_lab/users/ddshukla/VISION)"; exit 1
+  echo "ERROR: submit from the VISION project root (the directory set as VISION_ROOT in code/cluster/cluster_env.sh)"; exit 1
 fi
 source code/cluster/cluster_env.sh || exit 1
 cd "$VISION_ROOT" || exit 1

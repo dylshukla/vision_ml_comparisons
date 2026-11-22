@@ -6,11 +6,19 @@
 #                        so the enet, RF and XGB stages all see the same test set;
 #                      * the objects later stages need are saved to rds/.
 # Reads:  data/base_dat_deidentified.csv, data/final_acute_dataset_deliverable_deidentified.csv
-#         (Longleaf: de-identified inputs only, as in the current vision_model.Rmd)
+#         (cluster: de-identified inputs only, as in the current vision_model.Rmd)
 # Writes: rds/processed_sets_lstm.rds, rds/processed_sets_mlp.rds,
 #         rds/processed_sets.rds, rds/approach1_sets.rds, rds/window_info.rds
 
-PROJECT_ROOT <- Sys.getenv("VISION_ROOT", "/proj/xihaoli_lab/users/ddshukla/VISION")
+PROJECT_ROOT <- Sys.getenv("VISION_ROOT", unset = NA)
+if (is.na(PROJECT_ROOT)) {
+  if (file.exists("code/cluster/cluster_env.sh")) {
+    PROJECT_ROOT <- getwd()   # run interactively from the project root
+  } else {
+    stop("VISION_ROOT is not set. Run `source code/cluster/cluster_env.sh` ",
+         "or start R from the project root.")
+  }
+}
 setwd(PROJECT_ROOT)
 if (!file.exists(".here")) file.create(".here")
 
@@ -26,7 +34,7 @@ source("code/vision_wide.R")
 source("code/cluster/cluster_setup.R")
 log_session("01_preprocess.R")
 
-# Longleaf: the DE-IDENTIFIED files, read exactly as vision_model.Rmd reads them
+# Cluster: the DE-IDENTIFIED files, read exactly as vision_model.Rmd reads them
 # (no row.names = 1 -- the de-identified CSVs have no row-name column, so
 # row.names = 1 would silently turn `id` into row names and drop the column).
 baseline_df <- read.csv("data/base_dat_deidentified.csv", header = T)
@@ -44,7 +52,7 @@ acute_features_2 <- acute_df %>% dplyr::select(
   )
 
 baseline_features_2 <- baseline_df %>% dplyr::select(
-  id,age_derived,bmi_v2_derived,weight_v2,comorbidity_derived,race_ethn_derived,vax_yn,covid_care,covid_symp_v2,current_smoke_vape_derived,former_smoke_vape_derived,hosp,inc_answers,prior_infection_sim_derived,urban_rural_derived,vax_number,vaxcat_sim_derived,covid_symp2_v2___1,covid_symp2_v2___2,covid_symp2_v2___3,covid_symp2_v2___4,covid_symp2_v2___5,covid_symp2_v2___6,covid_symp2_v2___7,covid_symp2_v2___8,covid_symp2_v2___9,covid_symp2_v2___10,covid_symp2_v2___11,covid_symp2_v2___12,covid_symp2_v2___13,covid_symp2_v2___14,covid_symp2_v2___15,prevention_yn,sex_birth,household_numb,treat_yn)
+  id,age_derived,bmi_v2_derived,weight_v2,comorbidity_derived,race_ethn_derived,vax_yn,covid_care,covid_symp_v2,current_smoke_vape_derived,former_smoke_vape_derived,hosp,inc_answers,prior_infection_sim_derived,urban_rural_derived,vax_number,vaxcat_sim_derived,covid_symp2_v2___1,covid_symp2_v2___2,covid_symp2_v2___3,covid_symp2_v2___4,covid_symp2_v2___5,covid_symp2_v2___6,covid_symp2_v2___7,covid_symp2_v2___8,covid_symp2_v2___9,covid_symp2_v2___10,covid_symp2_v2___11,covid_symp2_v2___12,covid_symp2_v2___13,covid_symp2_v2___14,covid_symp2_v2___15,prevention_yn,sex_birth,household_numb,treat_yn,days_since_symptom_onset)
 
 # for lstm preparation
 ## function applied to several windows, Approach 2
@@ -81,8 +89,10 @@ check_split_balance(list(train = train_traditional_wide,
 # ── Scaling/Normalization & Factoring (Approach 1) ────────────────────────────
 log_msg("Approach 1 factoring / encoding")
 # training data
+train_traditional_wide <- recode_sex_birth01(train_traditional_wide)   # 1 = female, 0 = male
+
 train_traditional_wide <- train_traditional_wide %>%
-  mutate(across(c(contains("pre_health"),vax_yn,covid_symp_v2,current_smoke_vape_derived,former_smoke_vape_derived,hosp,urban_rural_derived,prior_infection_sim_derived,prevention_yn,covid_symp2_v2___1:covid_symp2_v2___15,treat_yn,sex_birth), as.factor))
+  mutate(across(c(contains("pre_health"),vax_yn,covid_symp_v2,current_smoke_vape_derived,former_smoke_vape_derived,hosp,prior_infection_sim_derived,prevention_yn,covid_symp2_v2___1:covid_symp2_v2___15,treat_yn,sex_birth), as.factor))
 
 ## one-hot encode variables "vaxcat_sim_derived","comorbidity_derived", "race_ethn_derived"
 dummies <- model.matrix(~ vaxcat_sim_derived - 1, data = train_traditional_wide)
@@ -93,6 +103,9 @@ train_traditional_wide <- cbind(train_traditional_wide[ , !(names(train_traditio
 
 dummies <- model.matrix(~ race_ethn_derived - 1, data = train_traditional_wide)
 train_traditional_wide <- cbind(train_traditional_wide[ , !(names(train_traditional_wide) %in% "race_ethn_derived")], dummies)
+
+## urban_rural_derived -> one-hot (all three levels)
+train_traditional_wide <- onehot_urban_rural(train_traditional_wide)
 
 ## ordinal leveling health_cur, covid_care
 lvls_health_cur <- c("Poor","Fair","Good","Very Good","Excellent")
@@ -105,28 +118,16 @@ train_traditional_wide$covid_care <- factor(
   train_traditional_wide$covid_care, levels = c(1,2,3,4), labels = c("None", "Once", "2-4 times", "5 or more times"), ordered = TRUE
   )
 
-## bin vax_number, household_numb
-train_traditional_wide <- train_traditional_wide %>%
-  mutate(vax_number = case_when(
-    vax_number <= 3 ~ "1-3",
-    vax_number <= 6 & vax_number > 3 ~ "4-6",
-    vax_number >= 7 ~ "7+"),
-    household_numb = case_when(
-      household_numb <= 1 ~ "Alone",
-      household_numb == 2 ~ "2",
-      household_numb >= 3 ~ "3+"
-    ))
-
-train_traditional_wide$vax_number <- factor(train_traditional_wide$vax_number,levels = c("1-3","4-6","7+"),ordered = TRUE)
-
-train_traditional_wide$household_numb <- factor(train_traditional_wide$household_numb, levels=c("Alone","2","3+"),ordered = T)
+## vax_number and household_numb keep their raw counts (no binning)
 
 ## factor target variable
 train_traditional_wide$sym_yn_d14 <- factor(train_traditional_wide$sym_yn_d14,levels = c(0, 1),labels = c("No", "Yes"))
 
 # test data
+test_traditional_wide <- recode_sex_birth01(test_traditional_wide)   # 1 = female, 0 = male
+
 test_traditional_wide <- test_traditional_wide %>%
-  mutate(across(c(contains("pre_health"),vax_yn,covid_symp_v2,current_smoke_vape_derived,former_smoke_vape_derived,hosp,urban_rural_derived,prior_infection_sim_derived,prevention_yn,covid_symp2_v2___1,covid_symp2_v2___2,covid_symp2_v2___3,covid_symp2_v2___4,covid_symp2_v2___5,covid_symp2_v2___6,covid_symp2_v2___7,covid_symp2_v2___8,covid_symp2_v2___9,covid_symp2_v2___10,covid_symp2_v2___11,covid_symp2_v2___12,covid_symp2_v2___13,covid_symp2_v2___14,covid_symp2_v2___15,treat_yn,sex_birth), as.factor))
+  mutate(across(c(contains("pre_health"),vax_yn,covid_symp_v2,current_smoke_vape_derived,former_smoke_vape_derived,hosp,prior_infection_sim_derived,prevention_yn,covid_symp2_v2___1,covid_symp2_v2___2,covid_symp2_v2___3,covid_symp2_v2___4,covid_symp2_v2___5,covid_symp2_v2___6,covid_symp2_v2___7,covid_symp2_v2___8,covid_symp2_v2___9,covid_symp2_v2___10,covid_symp2_v2___11,covid_symp2_v2___12,covid_symp2_v2___13,covid_symp2_v2___14,covid_symp2_v2___15,treat_yn,sex_birth), as.factor))
 
 dummies <- model.matrix(~ vaxcat_sim_derived - 1, data = test_traditional_wide)
 test_traditional_wide <- cbind(test_traditional_wide[ , !(names(test_traditional_wide) %in% "vaxcat_sim_derived")], dummies)
@@ -136,6 +137,9 @@ test_traditional_wide <- cbind(test_traditional_wide[ , !(names(test_traditional
 
 dummies <- model.matrix(~ race_ethn_derived - 1, data = test_traditional_wide)
 test_traditional_wide <- cbind(test_traditional_wide[ , !(names(test_traditional_wide) %in% "race_ethn_derived")], dummies)
+
+## urban_rural_derived -> one-hot (all three levels)
+test_traditional_wide <- onehot_urban_rural(test_traditional_wide)
 
 lvls_health_cur <- c("Poor","Fair","Good","Very Good","Excellent")
 
@@ -147,20 +151,7 @@ test_traditional_wide$covid_care <- factor(
   test_traditional_wide$covid_care, levels = c(1,2,3,4), labels = c("None", "Once", "2-4 times", "5 or more times"), ordered = TRUE
   )
 
-test_traditional_wide <- test_traditional_wide %>%
-  mutate(vax_number = case_when(
-    vax_number <= 3 ~ "1-3",
-    vax_number <= 6 & vax_number > 3 ~ "4-6",
-    vax_number >= 7 ~ "7+"),
-    household_numb = case_when(
-      household_numb <= 1 ~ "Alone",
-      household_numb == 2 ~ "2",
-      household_numb >= 3 ~ "3+"
-    ))
-
-test_traditional_wide$vax_number <- factor(test_traditional_wide$vax_number,levels = c("1-3","4-6","7+"),ordered = TRUE)
-
-test_traditional_wide$household_numb <- factor(test_traditional_wide$household_numb, levels=c("Alone","2","3+"),ordered = T)
+## vax_number and household_numb keep their raw counts (no binning)
 
 test_traditional_wide$sym_yn_d14 <- factor(test_traditional_wide$sym_yn_d14,levels = c(0, 1),labels = c("No", "Yes"))
 
@@ -245,6 +236,21 @@ invisible(lapply(names(processed_sets_mlp), function(w) {
                  paste0(w, " train"))
 }))
 
+## Classical path: vax_number / household_numb must be the unbinned source counts
+spot_pattern <- "^(vax_number|household_numb|days_since_symptom_onset)$"
+spot_check_raw(train_traditional_wide, final_traditional_df, "Approach 1 classical train")
+invisible(lapply(names(processed_sets), function(w) {
+  spot_check_raw(processed_sets[[w]]$train, final_traditional_sets[[w]],
+                 paste0(w, " classical train"))
+}))
+for (v in c("vax_number", "household_numb")) {
+  cls <- vapply(c(list(app1 = train_traditional_wide), lapply(processed_sets, `[[`, "train")),
+                function(d) class(d[[v]])[1], character(1))
+  if (!all(cls %in% c("integer", "numeric"))) stop(v, " is not numeric on the classical path: ",
+                                                   paste(unique(cls), collapse = ", "))
+}
+log_msg("classical path: vax_number and household_numb are numeric counts in every set")
+
 # ── LSTM split (Approach 2) ───────────────────────────────────────────────────
 log_msg("LSTM preprocessing")
 processed_sets_lstm <- lapply(final_lstm_sets, preprocess_lstm)
@@ -283,6 +289,17 @@ save_rds_atomic(list(lstm_windows    = names(processed_sets_lstm),
                      timestep_values = timestep_values,
                      n = sapply(processed_sets_lstm, function(s) c(train = nrow(s$train), test = nrow(s$test)))),
                 file.path(DIRS$rds, "window_info.rds"))
+
+n_by_path <- rbind(
+  data.frame(path = "classical/MLP", window = c("approach1", names(processed_sets)),
+             n_train = c(nrow(train_traditional_wide), sapply(processed_sets, function(x) nrow(x$train))),
+             n_test  = c(nrow(test_traditional_wide),  sapply(processed_sets, function(x) nrow(x$test)))),
+  data.frame(path = "LSTM", window = names(processed_sets_lstm),
+             n_train = sapply(processed_sets_lstm, function(x) nrow(x$train)),
+             n_test  = sapply(processed_sets_lstm, function(x) nrow(x$test))))
+rownames(n_by_path) <- NULL
+write.csv(n_by_path, file.path(DIRS$results, "preprocess_n_by_window.csv"), row.names = FALSE)
+cat("\n---- sample sizes by data path and window ----\n"); print(n_by_path)
 
 log_msg("saved: ", paste(list.files(DIRS$rds, pattern = "\\.rds$"), collapse = ", "))
 print(readRDS(file.path(DIRS$rds, "window_info.rds"))$n)

@@ -1,0 +1,58 @@
+"feature","mean_abs_shap","n_test"
+"health_cur_d1.L",0.234586169548107,495
+"age_derived",0.195789333971481,495
+"prior_infection_sim_derivedPrior Infection",0.170376636599651,495
+"sex_birth1",0.147697625572633,495
+"household_numb",0.102544465390119,495
+"covid_symp2_v2___71",0.0722141323968618,495
+"covid_care.L",0.0531013732663158,495
+"bmi_v2_derived",0.0477867146859867,495
+"pre_health_d11",0.0453817466480864,495
+"`race_ethn_derivedCaucasian/White, Non-Hispanic`",0.0436968935446607,495
+"covid_symp2_v2___111",0.0318081752030235,495
+"covid_symp2_v2___81",0.0309176994243053,495
+"weight_v2",0.029054140071902,495
+"covid_symp2_v2___91",0.0259254894153488,495
+"comorbidity_derivedMultiple",0.0231415693657567,495
+"covid_symp2_v2___61",0.0225074475475897,495
+"covid_symp2_v2___151",0.0221567550485935,495
+"vax_number",0.02164767385023,495
+"covid_symp2_v2___21",0.0167841511110615,495
+"days_since_symptom_onset",0.0148876954425089,495
+"`race_ethn_derivedAfrican American/Black, Non-Hispanic`",0.0140371522066569,495
+"urban_rural_derived2",0.0096579396815011,495
+"covid_symp2_v2___101",0.00715169055490858,495
+"health_cur_d1^4",0.00651752922937951,495
+"covid_care.C",0.00601658070309445,495
+"treat_yn1",0.0050880598327653,495
+"current_smoke_vape_derived1",0.00426315709412324,495
+"health_cur_d1.Q",0,495
+"health_cur_d1.C",0,495
+"vax_yn1",0,495
+"covid_care.Q",0,495
+"former_smoke_vape_derived1",0,495
+"hosp1",0,495
+"covid_symp2_v2___11",0,495
+"covid_symp2_v2___31",0,495
+"covid_symp2_v2___41",0,495
+"covid_symp2_v2___51",0,495
+"covid_symp2_v2___121",0,495
+"covid_symp2_v2___131",0,495
+"covid_symp2_v2___141",0,495
+"prevention_yn1",0,495
+"`vaxcat_sim_derived'Vaccinated, missing vaccine date'`",0,495
+"`vaxcat_sim_derivedBivalent 2022-23`",0,495
+"`vaxcat_sim_derivedMonovalent 2023-24`",0,495
+"`vaxcat_sim_derivedNot-Vaccinated`",0,495
+"`vaxcat_sim_derivedOlder COVID-19 Vaccine`",0,495
+"`comorbidity_derivedCOPD/Lung Disease`",0,495
+"comorbidity_derivedDiabetes",0,495
+"comorbidity_derivedHypertension",0,495
+"comorbidity_derivedNone",0,495
+"`comorbidity_derivedOther Single Comorbidity`",0,495
+"`race_ethn_derivedAfrican American/Black, Hispanic`",0,495
+"`race_ethn_derivedCaucasian/White, Hispanic`",0,495
+"`race_ethn_derivedOther Races, Hispanic`",0,495
+"`race_ethn_derivedOther Races, Non-Hispanic`",0,495
+"urban_rural_derived1",0,495
+"urban_rural_derived3",0,495

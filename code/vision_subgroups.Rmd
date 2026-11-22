@@ -1,20 +1,18 @@
 ---
 title: "vision_subgroups"
-author: "Dylan Shukla"
+author: "<author>"
 date: "2026-10-10"
 output: html_document
 params:
-  # FALSE (default): read the Longleaf outputs (results/approach3, rds/app3).
-  # TRUE: refit everything in this session. That is ~5,900 neural-net configs
-  #       (hours to days on a laptop) -- the Longleaf scripts 08-12 are the
-  #       intended way to fit; this path exists to mirror them line for line.
+  # FALSE (default): read the cluster outputs (results/approach3, rds/app3).
+  # TRUE: re-run all items in session
   run_models: FALSE
 ---
 
 # Approach 3: symptom subgroups
 
 Approach 3 repeats Approach 2 within five symptom subgroups defined on study
-day 1 (`<group>_acute_yn == 1`): Flu, NVD (nausea/vomiting/diarrhea), HEENT,
+day 1 (`<group>_acute_yn == 1`): Flu, GI (gastrointestinal: nausea, vomiting, diarrhea), HEENT,
 Mental and Other. Subgroups can overlap; a participant reporting flu-like and
 HEENT symptoms on day 1 is in both.
 
@@ -22,7 +20,7 @@ Everything except the subgroup restriction and the added symptom items is the
 Approach 2 configuration in `vision_model.Rmd` / `vision_wide.R`:
 
 * **Data:** de-identified files, `der_overlap_flag == 1`.
-* **Features:** the Approach 2 acute features (`sym_yn`, `health_cur`, `pre_health`) and baseline features, plus the subgroup's symptom items. The items are coded 1 = No, 2 = Mild, 3 = Moderate, 4 = Severe.
+* **Features:** the Approach 2 acute features (`sym_yn`, `health_cur`, `pre_health`) and baseline features (including `days_since_symptom_onset`), plus the subgroup's symptom items. The items are coded 1 = No, 2 = Mild, 3 = Moderate, 4 = Severe.
 * **Windows:** Days 1–7 to 1–13. Outcome: `sym_yn` on day 14.
 * **Splits:** stratified 80/20 (seed 6174). Constant columns are dropped at the split and inside every CV fold.
 * **Classical models:** elastic net, random forest and XGBoost through caret, using the Approach 2 grids and 5-fold CV. Symptom items are ordered factors, like `health_cur`.
@@ -34,7 +32,7 @@ Approach 2 configuration in `vision_model.Rmd` / `vision_wide.R`:
   * A cell is flagged *small* when it has fewer than 10 positives or negatives in test, or fewer than 5 of a class per CV fold.
   * A cell is *insufficient* (not fitted) only when the code cannot run: fewer than 5 of a class in training, or fewer than 2 in test.
 
-The Longleaf scripts are `code/cluster/08_preprocess_app3` to `12_assemble_app3`.
+The cluster scripts are `code/cluster/08_preprocess_app3` to `12_assemble_app3`.
 They use the functions below, so this notebook and the cluster build
 identical datasets.
 
@@ -191,8 +189,8 @@ write.csv(app3_summary, file.path(results_dir, "app3_combined_summary.csv"), row
 
 # Results
 
-When the models were fit on Longleaf, read the assembled outputs. Copy
-`results/approach3/` from Longleaf first.
+When the models were fit on the cluster, read the assembled outputs. Copy
+`results/approach3/` from the cluster first.
 
 ```{r, eval = !params$run_models}
 read_res <- function(name) read.csv(file.path(results_dir, paste0(name, ".csv")),
@@ -247,4 +245,36 @@ subgroup_grid(app3_summary, "AUC", "bar")
 ```{r, fig.width = 9, fig.height = 17}
 subgroup_heatmap(app3_summary, "CV_AUC", "CV AUC")
 subgroup_heatmap(app3_summary, "AUC", "Test AUC")
+```
+
+## MLP vs LSTM (best configuration per window; same style as Approach 2)
+
+Small-cell flags are not drawn on these figures; they are in
+`app3_mlp_lstm_figure_data.csv` and `app3_combined_summary.csv` (`flag`, `reason`).
+
+```{r, fig.width = 12, fig.height = 10}
+for (k in SUBGROUP_KEYS) {
+  p <- subgroup_mlp_lstm_panel(app3_summary, SUBGROUPS[[k]]$label)
+  print(p)
+  ggsave(file.path(fig_dir, sprintf("method3_%s_mlp_lstm_panel.png", k)), p,
+         width = 12, height = 10, dpi = 300, bg = "white")
+}
+```
+
+```{r, fig.width = 12, fig.height = 22}
+mlp_lstm_grid(app3_summary, "AUC")
+mlp_lstm_grid(app3_summary, "Accuracy")
+```
+
+## LSTM training history (chosen configuration per window)
+
+```{r, fig.width = 14, fig.height = 6}
+hist_file <- file.path(results_dir, "app3_lstm_history_best_configs.csv")
+if (file.exists(hist_file)) {
+  history_df <- read.csv(hist_file, stringsAsFactors = FALSE)
+  for (k in SUBGROUP_KEYS) {
+    p <- lstm_history_plot(history_df, SUBGROUPS[[k]]$label)
+    if (!is.null(p)) print(p)
+  }
+}
 ```

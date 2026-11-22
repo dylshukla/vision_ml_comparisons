@@ -1,0 +1,23 @@
+"approach","model","parameter","models_at_edge"
+"Approach 1","XGBoost","colsample_bytree",1
+"Approach 1","XGBoost","eta",1
+"Approach 1","XGBoost","gamma",1
+"Approach 1","XGBoost","max_depth",1
+"Approach 1","XGBoost","min_child_weight",1
+"Approach 1","XGBoost","subsample",1
+"Approach 2","Elastic Net","alpha",1
+"Approach 2","Random Forest","mtry",4
+"Approach 2","XGBoost","colsample_bytree",7
+"Approach 2","XGBoost","eta",1
+"Approach 2","XGBoost","gamma",6
+"Approach 2","XGBoost","max_depth",2
+"Approach 2","XGBoost","min_child_weight",6
+"Approach 2","XGBoost","subsample",7
+"Approach 3","Elastic Net","alpha",9
+"Approach 3","Random Forest","mtry",18
+"Approach 3","XGBoost","colsample_bytree",26
+"Approach 3","XGBoost","eta",20
+"Approach 3","XGBoost","gamma",31
+"Approach 3","XGBoost","max_depth",20
+"Approach 3","XGBoost","min_child_weight",29
+"Approach 3","XGBoost","subsample",22

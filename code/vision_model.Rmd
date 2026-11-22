@@ -1,6 +1,6 @@
 ---
 title: "vision_model"
-author: "Dylan Shukla"
+author: "<author>"
 date: "2025-12-20"
 output: html_document
 ---
@@ -39,7 +39,7 @@ if (packageVersion("xgboost") != "1.7.11.1") {
 ```
 
 ```{r}
-source(here("code", "vision_wide.R"))
+source(here("code", "vision_wide.R"))   # also sources code/xgb_early_stopping.R
 
 # All figures are written to <project root>/figures (a sibling of code/ and data/).
 # Paths are built with here() rather than bare "figures/..." strings, so they do
@@ -68,7 +68,7 @@ acute_features_2 <- acute_df %>% dplyr::select(
   )
 
 baseline_features_2 <- baseline_df %>% dplyr::select(
-  id,age_derived,bmi_v2_derived,weight_v2,comorbidity_derived,race_ethn_derived,vax_yn,covid_care,covid_symp_v2,current_smoke_vape_derived,former_smoke_vape_derived,hosp,inc_answers,prior_infection_sim_derived,urban_rural_derived,vax_number,vaxcat_sim_derived,covid_symp2_v2___1,covid_symp2_v2___2,covid_symp2_v2___3,covid_symp2_v2___4,covid_symp2_v2___5,covid_symp2_v2___6,covid_symp2_v2___7,covid_symp2_v2___8,covid_symp2_v2___9,covid_symp2_v2___10,covid_symp2_v2___11,covid_symp2_v2___12,covid_symp2_v2___13,covid_symp2_v2___14,covid_symp2_v2___15,prevention_yn,sex_birth,household_numb,treat_yn
+  id,age_derived,bmi_v2_derived,weight_v2,comorbidity_derived,race_ethn_derived,vax_yn,covid_care,covid_symp_v2,current_smoke_vape_derived,former_smoke_vape_derived,hosp,inc_answers,prior_infection_sim_derived,urban_rural_derived,vax_number,vaxcat_sim_derived,covid_symp2_v2___1,covid_symp2_v2___2,covid_symp2_v2___3,covid_symp2_v2___4,covid_symp2_v2___5,covid_symp2_v2___6,covid_symp2_v2___7,covid_symp2_v2___8,covid_symp2_v2___9,covid_symp2_v2___10,covid_symp2_v2___11,covid_symp2_v2___12,covid_symp2_v2___13,covid_symp2_v2___14,covid_symp2_v2___15,prevention_yn,sex_birth,household_numb,treat_yn,days_since_symptom_onset
   )
 ```
 
@@ -102,7 +102,7 @@ final_traditional_df <- final_traditional_df[final_traditional_df$covid_care != 
 ```{r}
 # Approach 1
 #
-# §3.5 of lstm_approach2_training_evaluation.md: this split used to be a plain
+# §3.5: this split used to be a plain
 # sample(seq_len(n), floor(0.8 * n)) with no conditioning on the outcome -- the
 # one place in the pipeline where the class ratio was left to chance (the CV
 # folds in run_lstm_cv()/run_mlp_keras_cv(), caret::trainControl(), and every
@@ -131,8 +131,10 @@ check_split_balance(list(train = train_traditional_wide,
 # Approach 1 training and factoring
 
 # training data
+train_traditional_wide <- recode_sex_birth01(train_traditional_wide)   # 1 = female, 0 = male
+
 train_traditional_wide <- train_traditional_wide %>%
-  mutate(across(c(contains("pre_health"),vax_yn,covid_symp_v2,current_smoke_vape_derived,former_smoke_vape_derived,hosp,urban_rural_derived,prior_infection_sim_derived,prevention_yn,covid_symp2_v2___1:covid_symp2_v2___15,treat_yn,sex_birth), as.factor))
+  mutate(across(c(contains("pre_health"),vax_yn,covid_symp_v2,current_smoke_vape_derived,former_smoke_vape_derived,hosp,prior_infection_sim_derived,prevention_yn,covid_symp2_v2___1:covid_symp2_v2___15,treat_yn,sex_birth), as.factor))
 
 ## one-hot encode variables "vaxcat_sim_derived","comorbidity_derived", "race_ethn_derived"
 dummies <- model.matrix(~ vaxcat_sim_derived - 1, data = train_traditional_wide)
@@ -147,6 +149,9 @@ dummies <- model.matrix(~ race_ethn_derived - 1, data = train_traditional_wide)
 ### bind back to original data (and optionally drop the original)
 train_traditional_wide <- cbind(train_traditional_wide[ , !(names(train_traditional_wide) %in% "race_ethn_derived")], dummies)
 
+## urban_rural_derived -> one-hot (all three levels)
+train_traditional_wide <- onehot_urban_rural(train_traditional_wide)
+
 ## ordinal leveling health_cur, covid_care
 lvls_health_cur <- c("Poor","Fair","Good","Very Good","Excellent")
 
@@ -158,28 +163,16 @@ train_traditional_wide$covid_care <- factor(
   train_traditional_wide$covid_care, levels = c(1,2,3,4), labels = c("None", "Once", "2-4 times", "5 or more times"), ordered = TRUE
   )
 
-## bin vax_number, household_numb
-train_traditional_wide <- train_traditional_wide %>%
-  mutate(vax_number = case_when(
-    vax_number <= 3 ~ "1-3",
-    vax_number <= 6 & vax_number > 3 ~ "4-6",
-    vax_number >= 7 ~ "7+"),
-    household_numb = case_when(
-      household_numb <= 1 ~ "Alone",
-      household_numb == 2 ~ "2",
-      household_numb >= 3 ~ "3+"
-    ))
-
-train_traditional_wide$vax_number <- factor(train_traditional_wide$vax_number,levels = c("1-3","4-6","7+"),ordered = TRUE)
-
-train_traditional_wide$household_numb <- factor(train_traditional_wide$household_numb, levels=c("Alone","2","3+"),ordered = T)
+## vax_number and household_numb keep their raw counts (no binning)
 
 ## factor target variable
 train_traditional_wide$sym_yn_d14 <- factor(train_traditional_wide$sym_yn_d14,levels = c(0, 1),labels = c("No", "Yes"))
 
 # test data
+test_traditional_wide <- recode_sex_birth01(test_traditional_wide)   # 1 = female, 0 = male
+
 test_traditional_wide <- test_traditional_wide %>%
-  mutate(across(c(contains("pre_health"),vax_yn,covid_symp_v2,current_smoke_vape_derived,former_smoke_vape_derived,hosp,urban_rural_derived,prior_infection_sim_derived,prevention_yn,covid_symp2_v2___1,covid_symp2_v2___2,covid_symp2_v2___3,covid_symp2_v2___4,covid_symp2_v2___5,covid_symp2_v2___6,covid_symp2_v2___7,covid_symp2_v2___8,covid_symp2_v2___9,covid_symp2_v2___10,covid_symp2_v2___11,covid_symp2_v2___12,covid_symp2_v2___13,covid_symp2_v2___14,covid_symp2_v2___15,treat_yn,sex_birth), as.factor))
+  mutate(across(c(contains("pre_health"),vax_yn,covid_symp_v2,current_smoke_vape_derived,former_smoke_vape_derived,hosp,prior_infection_sim_derived,prevention_yn,covid_symp2_v2___1,covid_symp2_v2___2,covid_symp2_v2___3,covid_symp2_v2___4,covid_symp2_v2___5,covid_symp2_v2___6,covid_symp2_v2___7,covid_symp2_v2___8,covid_symp2_v2___9,covid_symp2_v2___10,covid_symp2_v2___11,covid_symp2_v2___12,covid_symp2_v2___13,covid_symp2_v2___14,covid_symp2_v2___15,treat_yn,sex_birth), as.factor))
 
 ## one-hot encode variables "vaxcat_sim_derived","comorbidity_derived", "race_ethn_derived"
 dummies <- model.matrix(~ vaxcat_sim_derived - 1, data = test_traditional_wide)
@@ -194,6 +187,9 @@ dummies <- model.matrix(~ race_ethn_derived - 1, data = test_traditional_wide)
 ### bind back to original data (and optionally drop the original)
 test_traditional_wide <- cbind(test_traditional_wide[ , !(names(test_traditional_wide) %in% "race_ethn_derived")], dummies)
 
+## urban_rural_derived -> one-hot (all three levels)
+test_traditional_wide <- onehot_urban_rural(test_traditional_wide)
+
 ## ordinal leveling health_cur, covid_care
 lvls_health_cur <- c("Poor","Fair","Good","Very Good","Excellent")
 
@@ -205,21 +201,7 @@ test_traditional_wide$covid_care <- factor(
   test_traditional_wide$covid_care, levels = c(1,2,3,4), labels = c("None", "Once", "2-4 times", "5 or more times"), ordered = TRUE
   )
 
-## bin vax_number
-test_traditional_wide <- test_traditional_wide %>%
-  mutate(vax_number = case_when(
-    vax_number <= 3 ~ "1-3",
-    vax_number <= 6 & vax_number > 3 ~ "4-6",
-    vax_number >= 7 ~ "7+"),
-    household_numb = case_when(
-      household_numb <= 1 ~ "Alone",
-      household_numb == 2 ~ "2",
-      household_numb >= 3 ~ "3+"
-    ))
-
-test_traditional_wide$vax_number <- factor(test_traditional_wide$vax_number,levels = c("1-3","4-6","7+"),ordered = TRUE)
-
-test_traditional_wide$household_numb <- factor(test_traditional_wide$household_numb, levels=c("Alone","2","3+"),ordered = T)
+## vax_number and household_numb keep their raw counts (no binning)
 
 ## factor target variable
 test_traditional_wide$sym_yn_d14 <- factor(test_traditional_wide$sym_yn_d14,levels = c(0, 1),labels = c("No", "Yes"))
@@ -252,12 +234,12 @@ test_traditional_wide  <- app1_dc$test
 #
 # The chunk above commits train_traditional_wide / test_traditional_wide to the
 # classical-ML representation (text-labelled ordered factors for health_cur and
-# covid_care, binned vax_number and household_numb, "No"/"Yes" target). Those
+# covid_care, "No"/"Yes" target). Those
 # objects are left exactly as they are and continue to feed the elastic net,
 # random forest and XGBoost chunks below.
 #
 # For the MLP-Keras models we branch off final_traditional_df instead -- i.e.
-# BEFORE any factoring/binning -- and apply only the one-hot encoding step, so
+# BEFORE any factoring -- and apply only the one-hot encoding step, so
 # every remaining predictor keeps its original numeric coding. This mirrors what
 # prepare_lstm_wide() already does for the LSTM models.
 #
@@ -287,7 +269,7 @@ names(processed_sets_mlp) <- names(final_traditional_sets)
 
 ```{r}
 # Approach 2
-# train/test split and factor/bin features (classical ML -- unchanged encoding;
+# train/test split and factor features (classical ML encoding;
 # the split itself is now stratified, and constant columns are dropped against
 # one shared rule, per §3.5 / §3.6)
 processed_sets <- lapply(final_traditional_sets, preprocess_traditional)
@@ -386,8 +368,7 @@ invisible(lapply(names(processed_sets_lstm), function(w) {
 # WHAT IS SEARCHED (§3.1, §3.3):
 #   lstm_units  8, 16, 32, 64
 #   n_layers    1 only -- single-layer LSTM. The 2-layer stacked arm was
-#               removed from every preset (see
-#               claude/lstm_single_layer_change_summary.md); this halves the
+#               removed from every preset; this halves the
 #               grid and cuts the tuned-LSTM runtime by roughly 55-65%.
 #   dropout     0, 0.2, 0.4   -- applied to both dropout and recurrent_dropout
 #   l2_reg      0, 0.01       -- kernel + recurrent + output-dense L2
@@ -685,7 +666,7 @@ if (!is.null(history_df)) {
 ```{r}
 ## mlp_keras - Approach 2 (observation windows)
 ## NOTE: fed by processed_sets_mlp (numeric-only preprocessing), not
-## processed_sets (factored/binned classical-ML preprocessing).
+## processed_sets (factored classical-ML preprocessing).
 mlp_cfgs  <- generate_mlp_config_grid()
 mlp_names <- generate_mlp_config_names(mlp_cfgs)
 
@@ -747,7 +728,7 @@ print(results_table_mlp_keras_app2)
 ```{r,fig.width=12, fig.height=10}
 # mlp combined with lstm results plot
 #
-# §2 of lstm_approach2_training_evaluation.md: this figure used to plot the
+# This figure used to plot the
 # best-of-96 MLP configuration per window against a SINGLE, UNTUNED LSTM run,
 # which is not an apples-to-apples comparison and structurally favours the MLP.
 # Both series are now "best configuration at this window, selected on CV AUC":
@@ -824,10 +805,9 @@ ggsave(filename = here("figures", "method2_mlp_lstm_panel.png"), plot = lstm_mlp
 ## logistic regression
 ```{r}
 # logistic regression, 5-fold cv
-enet_grid <- expand.grid(
-    alpha  = c(0.1, 0.25, 0.5, 0.75, 0.9, 1.0),
-    lambda = exp(seq(log(1e-4), log(1), length = 50))
-  )
+# tuning grids shared with Approaches 2 and 3 (classical_grids() in vision_wide.R)
+grids <- classical_grids()
+enet_grid <- grids$enet
 
 ctrl <- trainControl(
   method = "cv",
@@ -878,7 +858,7 @@ confusionMatrix(pred_classes_enet, test_traditional_wide$sym_yn_d14)
 
 
 ## ROC/AUC
-probs_enet <- predict(enet_model, newdata = test_traditional_wide, type = "prob")[, 1]
+probs_enet <- predict(enet_model, newdata = test_traditional_wide, type = "prob")[, "Yes"]
 roc_obj_enet <- roc(response = test_traditional_wide$sym_yn_d14, predictor = probs_enet)
 
 plot(roc_obj_enet)
@@ -900,7 +880,7 @@ cv_auc_se_enet <- sd(enet_rs$ROC)      / sqrt(nrow(enet_rs))
 cv_acc_enet    <- mean(enet_rs$Accuracy)
 cv_acc_se_enet <- sd(enet_rs$Accuracy) / sqrt(nrow(enet_rs))
 
-enet_prob <- predict(enet_model, test_traditional_wide, type = "prob")[,2]
+enet_prob <- predict(enet_model, test_traditional_wide, type = "prob")[, "Yes"]
 enet_pred <- predict(enet_model, test_traditional_wide)
 ```
 
@@ -927,11 +907,8 @@ enet_summary <- data.frame(
 ```{r}
 set.seed(6174)
 
-rf_grid <- expand.grid(
-  mtry = c(8, 10, 12),
-  splitrule = "gini",
-  min.node.size = c(1, 5, 10)
-)
+rf_grid <- cap_mtry_grid(grids$rf_ranger, sym_yn_d14 ~ . - id, train_traditional_wide,
+                         label = "Approach 1")
 
 rf_model <- train(
   sym_yn_d14 ~ . - id,
@@ -940,7 +917,7 @@ rf_model <- train(
   trControl = ctrl,
   tuneGrid = rf_grid,
   metric = "ROC",
-  num.trees = 500
+  num.trees = grids$rf_num_trees
 )
 
 rf_model
@@ -961,7 +938,7 @@ pred_classes_rf <- predict(rf_model, newdata = test_traditional_wide)
 confusionMatrix(pred_classes_rf, test_traditional_wide$sym_yn_d14)
 
 ## ROC/AUC
-probs_rf <- predict(rf_model, newdata = test_traditional_wide, type = "prob")[, 1]   # positive class probs
+probs_rf <- predict(rf_model, newdata = test_traditional_wide, type = "prob")[, "Yes"]   # positive class probs
 roc_obj_rf <- roc(response = test_traditional_wide$sym_yn_d14, predictor = probs_rf)
 
 plot(roc_obj_rf)
@@ -977,7 +954,7 @@ cv_auc_se_rf <- sd(rf_rs$ROC)      / sqrt(nrow(rf_rs))
 cv_acc_rf    <- mean(rf_rs$Accuracy)
 cv_acc_se_rf <- sd(rf_rs$Accuracy) / sqrt(nrow(rf_rs))
 
-rf_prob <- predict(rf_model, test_traditional_wide, type = "prob")[,2]
+rf_prob <- predict(rf_model, test_traditional_wide, type = "prob")[, "Yes"]
 rf_pred <- predict(rf_model, test_traditional_wide)
 ```
 
@@ -1002,20 +979,14 @@ rf_summary <- data.frame(
 
 ## xgboost
 ```{r}
-xgb_grid <- expand.grid(
-  nrounds = c(100, 200),
-  max_depth = c(3, 6),
-  eta = c(0.025, 0.05, 0.1),
-  gamma = 0,
-  colsample_bytree = c(0.7, 1.0),
-  min_child_weight = 1,
-  subsample = c(0.8, 1.0)
-)
+# 1,296-row grid; the number of rounds is chosen by hold-out early stopping
+# inside every fit (xgb_early_stopping.R), so the grid has no nrounds column
+xgb_grid <- grids$xgb
 
 xgb_model <- train(
   sym_yn_d14 ~ . - id,
   data = train_traditional_wide,
-  method = "xgbTree",
+  method = make_xgb_es_model(),
   trControl = ctrl,
   tuneGrid = xgb_grid,
   metric = "ROC",
@@ -1028,10 +999,13 @@ xgb_model <- train(
 best_xgb <- xgb_model$results[which.max(xgb_model$results$ROC), ]
 
 best_xgb[, c(
-  "nrounds","max_depth","eta",
+  "max_depth","eta","min_child_weight","gamma",
   "colsample_bytree","subsample",
   "ROC","Sens","Spec"
 )]
+
+# boosting rounds selected by early stopping for the final model
+xgb_best_iter(xgb_model)
 
 # was hardcoded to xgb_model$results[5, ], which is not the best tune
 best_params_xgb <- xgb_model$results[which.max(xgb_model$results$ROC), ]
@@ -1050,7 +1024,7 @@ pred_classes_xgb <- predict(xgb_model, newdata = test_traditional_wide)
 confusionMatrix(pred_classes_xgb, test_traditional_wide$sym_yn_d14)
 
 ## ROC/AUC
-probs_xgb <- predict(xgb_model, newdata = test_traditional_wide, type = "prob")[, 1]   # positive class probs
+probs_xgb <- predict(xgb_model, newdata = test_traditional_wide, type = "prob")[, "Yes"]   # positive class probs
 roc_obj_xgb <- roc(response = test_traditional_wide$sym_yn_d14, predictor = probs_xgb)
 
 plot(roc_obj_xgb)
@@ -1066,7 +1040,7 @@ cv_auc_se_xgb <- sd(xgb_rs$ROC)      / sqrt(nrow(xgb_rs))
 cv_acc_xgb    <- mean(xgb_rs$Accuracy)
 cv_acc_se_xgb <- sd(xgb_rs$Accuracy) / sqrt(nrow(xgb_rs))
 
-xgb_prob <- predict(xgb_model, test_traditional_wide, type = "prob")[,2]
+xgb_prob <- predict(xgb_model, test_traditional_wide, type = "prob")[, "Yes"]
 xgb_pred <- predict(xgb_model, test_traditional_wide)
 ```
 
@@ -1098,7 +1072,7 @@ varImp(xgb_model)
 ```{r}
 ## mlp_keras - Approach 1
 ## NOTE: fed by train_traditional_wide_mlp / test_traditional_wide_mlp
-## (numeric-only preprocessing), not the factored/binned
+## (numeric-only preprocessing), not the factored
 ## train_traditional_wide / test_traditional_wide used by the classical models.
 mlp_cfgs <- generate_mlp_config_grid()
 mlp_names <- generate_mlp_config_names(mlp_cfgs)
@@ -1138,6 +1112,10 @@ model_results$summary
 ```
 
 # Evaluation
+
+The figures below are for interactive viewing. The thesis figures are drawn by
+the cluster scripts (`07_assemble.R`, `replot_method2_figures.R`,
+`12_assemble_app3.R`, `14_xgb_shap.R`), which are the canonical versions.
 
 ## CV
 ```{r}

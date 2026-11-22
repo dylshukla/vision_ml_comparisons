@@ -1,7 +1,7 @@
-# install_r_packages.R -- called by setup_longleaf_env.sh. Installs into
+# install_r_packages.R -- called by setup_cluster_env.sh. Installs into
 # R_LIBS_USER (set in cluster_env.sh) everything the stage scripts load.
 lib <- Sys.getenv("R_LIBS_USER")
-if (!nzchar(lib)) stop("R_LIBS_USER is not set -- run via setup_longleaf_env.sh")
+if (!nzchar(lib)) stop("R_LIBS_USER is not set -- run via setup_cluster_env.sh")
 dir.create(lib, recursive = TRUE, showWarnings = FALSE)
 .libPaths(c(lib, .libPaths()))
 options(repos = c(CRAN = "https://cloud.r-project.org"), Ncpus = 2)

@@ -1,59 +1,58 @@
 "feature","Overall"
-"age_derived",100
-"pre_health_d11",93.4010690385198
-"health_cur_d1.L",81.1600985634034
-"prior_infection_sim_derivedPrior Infection",54.3696074357839
-"`race_ethn_derivedAfrican American/Black, Non-Hispanic`",39.5962530382519
-"sex_birth2",38.2154826425829
-"bmi_v2_derived",37.6380321411667
-"comorbidity_derivedMultiple",16.8074688108316
-"covid_symp2_v2___151",14.3059972467388
-"covid_care.L",13.0781040014367
-"weight_v2",12.9665419404328
-"`race_ethn_derivedCaucasian/White, Non-Hispanic`",11.0071852660192
-"covid_symp2_v2___71",10.3354395629483
-"covid_symp2_v2___91",10.2775073093074
-"health_cur_d1.Q",8.43040424541009
-"covid_symp2_v2___121",8.34189637144827
-"covid_symp2_v2___111",8.22417600020699
-"comorbidity_derivedHypertension",6.15434310215984
-"household_numb.L",5.5998335905479
-"covid_symp2_v2___21",5.51058660520913
-"covid_symp2_v2___81",5.46518357357782
-"covid_symp2_v2___61",4.18894607093338
-"covid_symp_v21",3.9622999928467
-"vax_number.Q",3.93073413450343
-"covid_symp2_v2___51",3.55003993294158
-"`vaxcat_sim_derivedBivalent 2022-23`",3.51062470226273
-"former_smoke_vape_derived1",3.46763163031418
-"covid_care.C",2.86817401630649
-"covid_symp2_v2___131",2.82381877255384
-"vax_number.L",2.74619376665616
-"health_cur_d1.C",2.50545154092832
-"`vaxcat_sim_derivedOlder COVID-19 Vaccine`",2.13909605251743
-"covid_care.Q",2.02179470130388
-"household_numb.Q",1.93675765441625
-"comorbidity_derivedDiabetes",1.68685929412105
-"comorbidity_derivedNone",1.6186641413219
-"covid_symp2_v2___11",1.48235207499098
-"`race_ethn_derivedOther Races, Non-Hispanic`",1.43808600973458
-"`vaxcat_sim_derivedMonovalent 2023-24`",1.1800866748397
-"`comorbidity_derivedOther Single Comorbidity`",1.1629699920781
-"covid_symp2_v2___141",1.11027180273926
-"urban_rural_derived3",1.10077346055561
-"`race_ethn_derivedCaucasian/White, Hispanic`",1.07885053246459
-"urban_rural_derived2",1.01153539306647
-"current_smoke_vape_derived1",0.940826892981238
-"treat_yn1",0.828936476754043
-"`vaxcat_sim_derived'Vaccinated, missing vaccine date'`",0.815417967959284
-"`comorbidity_derivedCOPD/Lung Disease`",0.720478778656975
-"covid_symp2_v2___101",0.544132166716892
-"`race_ethn_derivedOther Races, Hispanic`",0.441522853856468
-"health_cur_d1^4",0.295264323398231
+"health_cur_d1.L",100
+"age_derived",92.6874054210595
+"prior_infection_sim_derivedPrior Infection",53.4002312722772
+"sex_birth1",43.2695083905396
+"household_numb",41.2909693973577
+"pre_health_d11",29.3410368007859
+"covid_symp2_v2___71",19.727016479825
+"bmi_v2_derived",19.4394320398052
+"covid_symp2_v2___111",16.9841962487159
+"`race_ethn_derivedCaucasian/White, Non-Hispanic`",16.0258970759702
+"covid_symp2_v2___151",13.7776970257418
+"covid_care.L",13.125859841658
+"weight_v2",12.9617005548437
+"comorbidity_derivedMultiple",10.1051971291704
+"vax_number",8.70554534865359
+"covid_symp2_v2___91",8.65182982753929
+"covid_symp2_v2___81",8.57781825576768
+"days_since_symptom_onset",7.40942828214052
+"`race_ethn_derivedAfrican American/Black, Non-Hispanic`",7.15756268795607
+"covid_symp2_v2___21",6.97749578419016
+"covid_symp2_v2___61",6.31809310428113
+"covid_care.C",2.81779530079963
+"covid_symp2_v2___101",2.68641406295978
+"urban_rural_derived2",2.66945827499084
+"treat_yn1",2.58082283969609
+"health_cur_d1^4",2.48768561799927
+"current_smoke_vape_derived1",2.42058856070446
+"health_cur_d1.Q",0
+"health_cur_d1.C",0
 "vax_yn1",0
+"covid_care.Q",0
+"former_smoke_vape_derived1",0
 "hosp1",0
+"covid_symp2_v2___11",0
 "covid_symp2_v2___31",0
 "covid_symp2_v2___41",0
+"covid_symp2_v2___51",0
+"covid_symp2_v2___121",0
+"covid_symp2_v2___131",0
+"covid_symp2_v2___141",0
 "prevention_yn1",0
+"`vaxcat_sim_derived'Vaccinated, missing vaccine date'`",0
+"`vaxcat_sim_derivedBivalent 2022-23`",0
+"`vaxcat_sim_derivedMonovalent 2023-24`",0
 "`vaxcat_sim_derivedNot-Vaccinated`",0
+"`vaxcat_sim_derivedOlder COVID-19 Vaccine`",0
+"`comorbidity_derivedCOPD/Lung Disease`",0
+"comorbidity_derivedDiabetes",0
+"comorbidity_derivedHypertension",0
+"comorbidity_derivedNone",0
+"`comorbidity_derivedOther Single Comorbidity`",0
 "`race_ethn_derivedAfrican American/Black, Hispanic`",0
+"`race_ethn_derivedCaucasian/White, Hispanic`",0
+"`race_ethn_derivedOther Races, Hispanic`",0
+"`race_ethn_derivedOther Races, Non-Hispanic`",0
+"urban_rural_derived1",0
+"urban_rural_derived3",0
