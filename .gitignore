@@ -4,6 +4,7 @@
 .RData
 .Rproj.user
 thesis.Rproj
+.RDataTmp
 
 # Private data
 data/
