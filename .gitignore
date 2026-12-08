@@ -6,6 +6,10 @@
 thesis.Rproj
 .RDataTmp
 
+# Code for de-identification in separate cluster
+code/check_deidentified_cluster.R
+code/deidentify_vision_cluster.R
+
 # Private data
 data/
 

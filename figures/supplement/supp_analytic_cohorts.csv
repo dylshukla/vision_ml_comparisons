@@ -1,0 +1,37 @@
+"Approach","Analysis","Starting participants","Rebounder Cohort excluded","Incomplete follow-up excluded","No Day-14 outcome excluded","Missing baseline data excluded","Missing symptom diary data excluded","COVID-19 ED Visits unknown excluded","Analytic sample"
+"Approach 1","Day 1",3300,99,26,495,202,0,6,2472
+"Approach 2","Days 1-7",3300,99,1042,158,149,0,4,1848
+"Approach 2","Days 1-8",3300,99,1144,138,142,0,4,1773
+"Approach 2","Days 1-9",3300,99,1222,123,140,0,4,1712
+"Approach 2","Days 1-10",3300,99,1302,115,132,0,4,1648
+"Approach 2","Days 1-11",3300,99,1382,97,127,0,4,1591
+"Approach 2","Days 1-12",3300,99,1471,82,120,0,4,1524
+"Approach 2","Days 1-13",3300,99,1537,68,118,0,4,1474
+"Approach 3","Flu symptom group, Days 1-7",2748,72,839,140,108,2,2,1585
+"Approach 3","Flu symptom group, Days 1-8",2748,72,925,121,105,2,2,1521
+"Approach 3","Flu symptom group, Days 1-9",2748,72,989,108,104,1,2,1472
+"Approach 3","Flu symptom group, Days 1-10",2748,72,1053,102,99,1,2,1419
+"Approach 3","Flu symptom group, Days 1-11",2748,72,1121,87,97,1,2,1368
+"Approach 3","Flu symptom group, Days 1-12",2748,72,1190,74,92,1,2,1317
+"Approach 3","Flu symptom group, Days 1-13",2748,72,1246,62,91,1,2,1274
+"Approach 3","GI symptom group, Days 1-7",778,19,281,30,29,0,1,418
+"Approach 3","GI symptom group, Days 1-8",778,19,293,27,29,0,1,409
+"Approach 3","GI symptom group, Days 1-9",778,19,310,24,28,0,1,396
+"Approach 3","GI symptom group, Days 1-10",778,19,326,24,28,0,1,380
+"Approach 3","GI symptom group, Days 1-11",778,19,340,21,27,1,1,369
+"Approach 3","GI symptom group, Days 1-12",778,19,362,16,25,1,1,354
+"Approach 3","GI symptom group, Days 1-13",778,19,380,13,25,1,1,339
+"Approach 3","HEENT symptom group, Days 1-7",2653,76,818,131,103,3,2,1520
+"Approach 3","HEENT symptom group, Days 1-8",2653,76,900,115,98,3,2,1459
+"Approach 3","HEENT symptom group, Days 1-9",2653,76,964,103,97,3,2,1408
+"Approach 3","HEENT symptom group, Days 1-10",2653,76,1033,95,92,3,2,1352
+"Approach 3","HEENT symptom group, Days 1-11",2653,76,1092,82,90,3,2,1308
+"Approach 3","HEENT symptom group, Days 1-12",2653,76,1159,70,85,3,2,1258
+"Approach 3","HEENT symptom group, Days 1-13",2653,76,1217,58,85,3,2,1212
+"Approach 3","Mental symptom group, Days 1-7",904,26,299,47,33,0,0,499
+"Approach 3","Mental symptom group, Days 1-8",904,26,330,44,32,0,0,472
+"Approach 3","Mental symptom group, Days 1-9",904,26,354,38,32,0,0,454
+"Approach 3","Mental symptom group, Days 1-10",904,26,378,35,31,1,0,433
+"Approach 3","Mental symptom group, Days 1-11",904,26,396,32,30,1,0,419
+"Approach 3","Mental symptom group, Days 1-12",904,26,426,27,27,1,0,397
+"Approach 3","Mental symptom group, Days 1-13",904,26,445,21,27,1,0,384

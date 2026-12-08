@@ -1,24 +1,29 @@
-# 13_thesis_tables.R -- every number for Tables 4, 5, 6, 7, 8 and A1 of
+# 13_thesis_tables.R -- every number for Tables 4, 5, A1 and Additional files 1-3 of
 #                       the manuscript draft, from saved outputs
 #                       only (no model is refit). Tables 1-3 are static text;
 #                       the figures come from the earlier assemble scripts.
 #
 # Reads (all relative to VISION_ROOT):
-#   data/base_dat_deidentified.csv                     Table 5 (filtered to inc_answers == 1)
+#   data/base_dat_deidentified.csv                     Table 5 (filtered to inc_answers == 1;
+#                                                      last row = median days since symptom onset)
 #   results/approach3/app3_cohort_table.csv            Table 4, Table A1 check
 #   results/approach3/app3_classical_summary.csv       Table A1
-#   results/approach1_xgb_varimp.csv                   Table 6
-#   rds/classical_app2/w1.rds ... w7.rds               Table 7
-#   rds/app3/classical/<subgroup>_w<1..7>.rds          Table 8
+#   results/approach1_xgb_varimp.csv                   Additional file 1
+#   rds/classical_app2/w1.rds ... w7.rds               Additional file 2
+#   rds/app3/classical/<subgroup>_w<1..7>.rds          Additional file 3
 #
 # Writes results/thesis_tables/:
 #   table4_subgroup_sizes.csv
 #   table5_baseline.csv
-#   table6_xgb_app1_top10.csv
-#   table7_xgb_app2_top3.csv
-#   table8_xgb_app3_top3.csv
+#   addfile1_xgb_app1_top10.csv    (formerly table6_*; the SHAP figures from
+#   addfile2_xgb_app2_top3.csv      14_xgb_shap.R replace these gain tables in
+#   addfile3_xgb_app3_top3.csv      the main text)
 #   tableA1_sens_spec.csv
 #   xgb_varimp_top10_long.csv      top 10 for every XGBoost model (for checking)
+#
+# Approach 3 tables (4, A1, Additional file 3) cover the four reported subgroups (Flu, HEENT,
+# GI, Mental). The "other" subgroup is fitted and stays in the results CSVs
+# it reads, but is filtered out here.
 #
 # make_thesis_tables_docx.R builds the formatted Word tables from that folder.
 # The folder holds summary numbers only -- no participant rows.
@@ -51,8 +56,8 @@ save_csv <- function(df, name) {
   say("wrote ", file.path(out_dir, name), " (", nrow(df), " rows)")
 }
 
-SUB_KEYS   <- c("flu", "heent", "nvd", "mental", "other")       # thesis column order
-SUB_LABELS <- c(flu = "Flu", heent = "HEENT", nvd = "GI", mental = "Mental", other = "Other")
+SUB_KEYS   <- c("flu", "heent", "nvd", "mental")       # manuscript column order; "other" is fitted but not reported
+SUB_LABELS <- c(flu = "Flu", heent = "HEENT", nvd = "GI", mental = "Mental")
 WINDOWS    <- paste0("Days 1-", 7:13)
 TOP_A4 <- 10; TOP_A56 <- 3
 BIG_MARK <- ""   # thousands separator in Table 5 ("" -> 3201, as in the manuscript; "," -> 3,201)
@@ -97,7 +102,8 @@ xgb_from_piece <- function(p) {
 # Table 4 -- subgroup sizes (train / test / total by observation window)
 # ══════════════════════════════════════════════════════════════════════════════
 cohort <- read.csv(file.path("results", "approach3", "app3_cohort_table.csv")) %>%
-  filter(data == "classical/MLP") %>%               # LSTM rows carry the same n
+  filter(data == "classical/MLP",                   # LSTM rows carry the same n
+         key %in% SUB_KEYS) %>%                     # reported subgroups only
   mutate(key = factor(key, levels = SUB_KEYS),
          window_label = factor(window_label, levels = WINDOWS))
 stopifnot(nrow(cohort) == length(SUB_KEYS) * length(WINDOWS),
@@ -111,6 +117,7 @@ tableA1 <- cohort %>%
   mutate(key = SUB_LABELS[as.character(key)]) %>%
   pivot_wider(names_from = key, values_from = n) %>%
   rename(`Observation Window` = window_label)
+stopifnot(!"Other" %in% names(tableA1))
 save_csv(tableA1, "table4_subgroup_sizes.csv")
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -124,7 +131,8 @@ save_csv(tableA1, "table4_subgroup_sizes.csv")
 # whole numbers (counts of correct predictions).
 # ══════════════════════════════════════════════════════════════════════════════
 cls <- read.csv(file.path("results", "approach3", "app3_classical_summary.csv")) %>%
-  filter(model %in% c("Elastic Net", "Random Forest", "XGBoost")) %>%
+  filter(model %in% c("Elastic Net", "Random Forest", "XGBoost"),
+         key %in% SUB_KEYS) %>%                     # reported subgroups only
   left_join(select(cohort, key, window_label, pos_test, neg_test) %>%
               mutate(key = as.character(key), window_label = as.character(window_label)),
             by = c("key", "window_label"))
@@ -152,22 +160,23 @@ tableA3 <- a3_long %>%
   pivot_wider(names_from = model, values_from = cell) %>%
   arrange(key, `Day Range`) %>%
   select(Subgroup, `Day Range`, `Elastic Net`, `Random Forest`, XGBoost)
+stopifnot(!any(tableA3$Subgroup == "Other"))
 save_csv(tableA3, "tableA1_sens_spec.csv")
 
 # ══════════════════════════════════════════════════════════════════════════════
-# Tables 6, 7, 8 -- XGBoost relative importance (caret varImp = Gain, top = 100)
+# Additional files 1-3 -- XGBoost relative importance (caret varImp = Gain, top = 100)
 # ══════════════════════════════════════════════════════════════════════════════
 top_all <- list()
 
-# Table 6: Approach 1
+# Additional file 1: Approach 1
 a1 <- read.csv(file.path("results", "approach1_xgb_varimp.csv"), check.names = FALSE)
 top_all$a1 <- top_n_tbl(a1, 10, "Approach 1", window = "Day 1")
 tableA4 <- data.frame(`Observation Window` = "Day 1",
                       `Top 10 Predictors by Relative Feature Importance (%)` = collapse_top(top_all$a1, TOP_A4),
                       check.names = FALSE)
-save_csv(tableA4, "table6_xgb_app1_top10.csv")
+save_csv(tableA4, "addfile1_xgb_app1_top10.csv")
 
-# Table 7: Approach 2
+# Additional file 2: Approach 2
 a5 <- list()
 for (w in 1:7) {
   path <- file.path("rds", "classical_app2", sprintf("w%d.rds", w))
@@ -182,9 +191,9 @@ for (w in 1:7) {
                         check.names = FALSE)
   say("read ", path)
 }
-save_csv(do.call(rbind, a5), "table7_xgb_app2_top3.csv")
+save_csv(do.call(rbind, a5), "addfile2_xgb_app2_top3.csv")
 
-# Table 8: Approach 3
+# Additional file 3: Approach 3
 a6 <- list()
 for (k in SUB_KEYS) for (w in 1:7) {
   path <- file.path("rds", "app3", "classical", sprintf("%s_w%d.rds", k, w))
@@ -214,7 +223,8 @@ tableA6 <- do.call(rbind, a6) %>%
   arrange(window) %>%
   rename(`Observation Window` = window) %>%
   select(`Observation Window`, all_of(unname(SUB_LABELS)))
-save_csv(tableA6, "table8_xgb_app3_top3.csv")
+stopifnot(!"Other" %in% names(tableA6))
+save_csv(tableA6, "addfile3_xgb_app3_top3.csv")
 
 top_long <- do.call(rbind, top_all)
 save_csv(top_long, "xgb_varimp_top10_long.csv")
@@ -226,11 +236,13 @@ if (length(unlabelled)) say("NOTE no readable label for: ", paste(unlabelled, co
 # the population every model was trained on.
 # Format follows gtsummary defaults used in vision_eda.Rmd:
 #   mean (SD) to 2 dp; n (p%) with p to 1 dp below 10% and 0 dp otherwise
-#   (p is computed among non-missing values).
+#   (p is computed among non-missing values). The last row, days since symptom
+#   onset, is a median (whole number, or 1 dp if it falls on a half day).
 # ══════════════════════════════════════════════════════════════════════════════
 base_all <- read.csv(file.path("data", "base_dat_deidentified.csv"), header = TRUE)
 need <- c("inc_answers", "age_derived", "sex_birth", "bmi_v2_derived", "race_ethn_derived",
-          "current_smoke_vape_derived", "comorbidity_derived", "covid_symp_v2", "vax_yn")
+          "current_smoke_vape_derived", "comorbidity_derived", "covid_symp_v2", "vax_yn",
+          "days_since_symptom_onset")
 miss <- setdiff(need, names(base_all))
 if (length(miss)) stop("base_dat_deidentified.csv lacks: ", paste(miss, collapse = ", "))
 say("baseline rows: ", nrow(base_all), "; inc_answers: ",
@@ -273,6 +285,11 @@ add_cat <- function(label, x, levels, missing_label = "Missing") {
   for (l in c(levels, extra)) add(l, npct(sum(x == l, na.rm = TRUE), d), 1)
   if (sum(is.na(x)) > 0) add(missing_label, big(sum(is.na(x))), 1)
 }
+add_median <- function(label, x) {
+  x <- suppressWarnings(as.numeric(x))
+  add(label, sub("\\.0$", "", sprintf("%.1f", median(x, na.rm = TRUE))))
+  add_missing(x)
+}
 add_yes <- function(label, x, yes = 1) {
   x <- suppressWarnings(as.numeric(x))
   add(label, npct(sum(x == yes, na.rm = TRUE), sum(!is.na(x))))
@@ -295,6 +312,14 @@ add_cat("Comorbidity", base$comorbidity_derived,
           "Other Single Comorbidity", "None"))
 add_yes("Recent COVID Symptoms", base$covid_symp_v2)
 add_yes("COVID-19 Vaccination (y/n)", base$vax_yn)
+# last row: median days since symptom onset (range and missing count go to the log for checking)
+dso <- suppressWarnings(as.numeric(base$days_since_symptom_onset))
+say("  days_since_symptom_onset: median = ", median(dso, na.rm = TRUE),
+    ", Q1/Q3 = ", paste(quantile(dso, c(.25, .75), na.rm = TRUE), collapse = "/"),
+    ", min = ", min(dso, na.rm = TRUE), ", max = ", max(dso, na.rm = TRUE),
+    ", missing = ", sum(is.na(dso)),
+    ", non-numeric codes = ", sum(is.na(dso) & !is.na(blank_na(base$days_since_symptom_onset))))
+add_median("Days Since Symptom Onset", dso)
 
 table3 <- do.call(rbind, rows)
 attr_n <- sprintf("n = %s", big(N))

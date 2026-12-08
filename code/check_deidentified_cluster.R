@@ -20,7 +20,7 @@
 #
 # Nothing here prints an old PID. Exit status is 0 only if every check passes.
 
-root <- Sys.getenv("VISION_ROOT", "/home/groups/projects/cfar_intern/dylan_shukla/VISION")
+root <- Sys.getenv("VISION_ROOT", ".")
 
 f_new_b <- file.path(root, "data/deidentified/base_dat_deidentified.csv")
 f_new_a <- file.path(root, "data/deidentified/final_acute_dataset_deliverable_deidentified.csv")

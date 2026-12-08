@@ -38,6 +38,10 @@ SUBGROUPS <- list(
 )
 SUBGROUP_KEYS   <- names(SUBGROUPS)
 SUBGROUP_LABELS <- vapply(SUBGROUPS, `[[`, character(1), "label")
+# Subgroups shown in manuscript tables and figures. "other" is still
+# preprocessed, fitted and kept in the results CSVs, but is not reported.
+REPORT_SUBGROUP_KEYS   <- setdiff(SUBGROUP_KEYS, "other")
+REPORT_SUBGROUP_LABELS <- SUBGROUP_LABELS[REPORT_SUBGROUP_KEYS]
 SYMPTOM_LEVELS  <- c("No", "Mild", "Moderate", "Severe")
 
 # Approach 3 symptom stems must be in the deep-learning scaling list (checked
@@ -336,10 +340,12 @@ MODEL_COLORS <- c("Elastic Net" = "#4E79A7", "Random Forest" = "#59A14F",
 # Accuracy, Accuracy_SE, CV_AUC, CV_AUC_SE, CV_Accuracy, CV_Accuracy_SE, flag.
 
 prep_plot_data <- function(summ) {
+  # figures show the reported subgroups only (REPORT_SUBGROUP_LABELS)
   summ %>%
+    filter(as.character(subgroup) %in% REPORT_SUBGROUP_LABELS) %>%
     mutate(model = factor(model, levels = MODEL_LEVELS),
            window_label = factor(as.character(window_label), levels = WINDOW_LEVELS),
-           subgroup = factor(subgroup, levels = SUBGROUP_LABELS))
+           subgroup = factor(as.character(subgroup), levels = REPORT_SUBGROUP_LABELS))
   # small-cell flags are reported only in the CSV outputs, never on figures
 }
 
@@ -429,7 +435,7 @@ subgroup_grid <- function(summ, family = c("AUC", "Accuracy"), type = c("line", 
 #' Heatmap: facets = model, rows = subgroup, columns = window
 subgroup_heatmap <- function(summ, metric = "CV_AUC", fill_label = "CV AUC") {
   d <- prep_plot_data(summ) %>%
-    mutate(subgroup = factor(subgroup, levels = rev(SUBGROUP_LABELS)),
+    mutate(subgroup = factor(subgroup, levels = rev(REPORT_SUBGROUP_LABELS)),
            lab = ifelse(is.na(.data[[metric]]), "-", sprintf("%.3f", .data[[metric]])))
   ggplot(d, aes(x = window_label, y = subgroup, fill = .data[[metric]])) +
     geom_tile(colour = "white", linewidth = 0.6) +
@@ -457,10 +463,11 @@ subgroup_heatmap <- function(summ, metric = "CV_AUC", fill_label = "CV AUC") {
 
 mlp_lstm_data <- function(summ) {
   summ %>%
-    filter(as.character(model) %in% c("MLP", "LSTM")) %>%
+    filter(as.character(model) %in% c("MLP", "LSTM"),
+           as.character(subgroup) %in% REPORT_SUBGROUP_LABELS) %>%   # reported subgroups only
     mutate(model = factor(as.character(model), levels = c("LSTM", "MLP")),
            window_label = factor(as.character(window_label), levels = WINDOW_LEVELS),
-           subgroup = factor(as.character(subgroup), levels = SUBGROUP_LABELS))
+           subgroup = factor(as.character(subgroup), levels = REPORT_SUBGROUP_LABELS))
 }
 
 #' y-range shared by every panel of one MLP vs LSTM figure: the extent of
@@ -525,7 +532,7 @@ mlp_lstm_grid <- function(summ, family = c("AUC", "Accuracy")) {
   d <- mlp_lstm_data(summ)
   cv <- paste0("CV_", family)
   yr <- mlp_lstm_y_range(d, c(cv, family))          # one range for the whole grid
-  plots <- unlist(lapply(SUBGROUP_LABELS, function(lbl) {
+  plots <- unlist(lapply(REPORT_SUBGROUP_LABELS, function(lbl) {
     dd <- filter(d, subgroup == lbl)
     list(mlp_lstm_line_plot(dd, cv,     paste0(cv, "_SE"),     family, paste(lbl, "- CV", family),   y_range = yr),
          mlp_lstm_line_plot(dd, family, paste0(family, "_SE"), family, paste(lbl, "- Test", family), y_range = yr))

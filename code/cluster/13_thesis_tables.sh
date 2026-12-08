@@ -1,6 +1,6 @@
 #!/bin/bash
-# Thesis tables/figure numbers (Tables 4, 5, 6, 7, 8, A1).
-# Reads saved results and fits only (no training). Cluster version.
+# Thesis tables/figure numbers (Tables 4, 5, A1, Additional files 1-3).
+# Reads saved results and fits only (no training). LONGLEAF version.
 #SBATCH --job-name=vis_tables
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=1

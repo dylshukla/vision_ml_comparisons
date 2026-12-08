@@ -11,11 +11,14 @@
 # Writes: results/shap/xgb_shap_mean_abs_all.csv   every feature, every model
 #         results/shap/xgb_shap_top10.csv           top 10 per model (figure data)
 #         results/shap/xgb_shap_vs_gain_top10.csv   top-10 overlap, SHAP vs gain
-#         figures/shap/method1_xgb_shap_top10.png                 (main text)
-#         figures/shap/method2_xgb_shap_top10.png                 (main text)
-#         figures/shap/method3_xgb_shap_top10_days1-13.png        (main text)
-#         figures/shap/method2_xgb_shap_w<k>.png, method3_<key>_xgb_shap_w<k>.png
-#                                                                 (working files)
+#         figures/shap/method1_xgb_shap_top10.png          Figure 3 (Day 1)
+#         figures/shap/method2_xgb_shap_top10.png          Figure 6 (all 7 windows, 4 x 2 grid)
+#         figures/shap/method3_xgb_shap_top10_days1-13.png Figure 9 (Days 1-13, 2 x 2 grid)
+#         figures/shap/method3_<key>_xgb_shap_w<k>.png     (working files, Days 1-7 to 1-12)
+# The SHAP figures replace the gain tables in the main text; the gain tables
+# (13_thesis_tables.R) move to the Additional Files.
+# The CSVs cover every fitted model, "other" subgroup included. The Approach 3
+# figures cover the reported subgroups only (REPORT_SUBGROUP_KEYS).
 # Usage (from the project root): sbatch code/cluster/14_xgb_shap.sh
 #   or interactively:            Rscript --vanilla code/cluster/14_xgb_shap.R
 
@@ -38,7 +41,7 @@ suppressPackageStartupMessages({
   library(patchwork)
 })
 source(file.path("code", "vision_subgroups.R"))   # SUBGROUPS (labels), WINDOW_LEVELS
-source(file.path("code", "feature_labels.R"))     # label_feature(), same wording as Tables 6-8
+source(file.path("code", "feature_labels.R"))     # label_feature(), same wording as Additional files 1-3
 
 say <- function(...) message(format(Sys.time(), "%H:%M:%S "), ...)
 res_dir <- file.path("results", "shap"); fig_dir <- file.path("figures", "shap")
@@ -139,15 +142,17 @@ overlap <- bind_rows(lapply(models, function(m) {
 }))
 write.csv(overlap, file.path(res_dir, "xgb_shap_vs_gain_top10.csv"), row.names = FALSE, na = "")
 main_text <- overlap %>% filter(approach == "Approach 1" |
-                                  (approach == "Approach 2" & window %in% c("Days 1-7", "Days 1-13")) |
-                                  (approach == "Approach 3" & window == "Days 1-13"))
+                                  approach == "Approach 2" |
+                                  (approach == "Approach 3" & window == "Days 1-13")) %>%
+  filter(subgroup %in% c(NA, REPORT_SUBGROUP_LABELS))   # "other" is not a main-text model
 cat("\n---- SHAP vs gain, main-text models (top-10 overlap) ----\n"); print(main_text, row.names = FALSE)
 
 # ── 3. Figures ────────────────────────────────────────────────────────────────
-# One horizontal bar chart per model; x starts exactly at 0; value labels sit
-# past the bar ends (clip off) in a right margin that is the same in every
-# panel; all panels of a figure share one x range so they can be compared.
-LABEL_PAD_R <- 40   # pt, room for the "0.123" labels right of the longest bar
+# One horizontal bar chart per model; x starts exactly at 0; each value label
+# sits just past its bar end, inside the panel: the x range runs LABEL_ROOM
+# beyond the longest bar, so no label reaches the panel frame. All panels of a
+# figure share one x range so they can be compared.
+LABEL_ROOM <- 0.22   # share of the x max kept free right of the longest bar
 
 shap_panel <- function(d, title, xmax) {
   d <- d %>% arrange(rank)
@@ -155,15 +160,15 @@ shap_panel <- function(d, title, xmax) {
   d$feature <- factor(d$feature, levels = rev(d$feature))          # rank 1 at the top
   ggplot(d, aes(x = mean_abs_shap, y = feature)) +
     geom_col(fill = XGB_COLOUR, width = 0.75) +
-    geom_text(aes(label = sprintf("%.3f", mean_abs_shap)), hjust = -0.15, size = 3.6) +
+    geom_text(aes(x = mean_abs_shap + 0.015 * xmax, label = sprintf("%.3f", mean_abs_shap)),
+              hjust = 0, size = 3.6) +
     scale_y_discrete(labels = function(f) scales::label_wrap(40)(lab_map[f])) +
-    scale_x_continuous(expand = expansion(mult = c(0, 0.12))) +   # 0 at the start; room for the value labels at the end
-    coord_cartesian(xlim = c(0, xmax), clip = "off") +
+    coord_cartesian(xlim = c(0, xmax * (1 + LABEL_ROOM)), expand = FALSE) +   # 0 at the start; labels inside
     labs(title = title, x = "Mean |SHAP value| (log-odds)", y = NULL) +
     theme_bw(base_size = 13) +
     theme(plot.title = element_text(face = "bold", hjust = 0.5, size = 13),
           panel.grid.major.y = element_blank(),
-          plot.margin = margin(t = 5.5, r = LABEL_PAD_R, b = 5.5, l = 5.5))
+          plot.margin = margin(t = 5.5, r = 12, b = 5.5, l = 5.5))
 }
 pick <- function(app, win, sg = NULL) {
   d <- top10 %>% filter(approach == app, window_label == win)
@@ -182,31 +187,32 @@ d1 <- pick("Approach 1", "Day 1")
 save_fig(shap_panel(d1, sprintf("Approach 1 – Day 1 (n test = %d)", d1$n_test[1]), x_max(d1)),
          "method1_xgb_shap_top10.png", 8, 5)
 
-# Figure 6: Approach 2, Days 1-7 and Days 1-13
-d7 <- pick("Approach 2", "Days 1-7"); d13 <- pick("Approach 2", "Days 1-13")
-xm <- x_max(d7, d13)
-save_fig(shap_panel(d7,  sprintf("Days 1-7 (n test = %d)",  d7$n_test[1]),  xm) |
-         shap_panel(d13, sprintf("Days 1-13 (n test = %d)", d13$n_test[1]), xm),
-         "method2_xgb_shap_top10.png", 14, 5.5)
+# Figure 6: Approach 2, all seven observation windows, 4 x 2 grid read left to
+# right then top to bottom (Days 1-7 ... Days 1-13); the eighth cell is blank
+d2 <- lapply(WINDOW_LEVELS, function(w) pick("Approach 2", w))
+missing2 <- WINDOW_LEVELS[vapply(d2, nrow, integer(1)) == 0]
+if (length(missing2)) stop("Figure 6: no Approach 2 SHAP for ", paste(missing2, collapse = ", "))
+xm2 <- do.call(x_max, d2)
+say("Figure 6: shared x max = ", sprintf("%.4f", xm2))
+p2 <- lapply(seq_along(d2), function(i)
+  shap_panel(d2[[i]], sprintf("%s (n test = %d)", WINDOW_LEVELS[i], d2[[i]]$n_test[1]), xm2))
+save_fig(wrap_plots(c(p2, list(plot_spacer())), ncol = 2), "method2_xgb_shap_top10.png", 14, 19)
 
-# Figure 9: Approach 3, Days 1-13, one panel per subgroup (3 x 2 grid, 6th cell empty)
-d3 <- lapply(SUBGROUP_LABELS, function(sg) pick("Approach 3", "Days 1-13", sg))
+# Figure 9: Approach 3, Days 1-13, 2 x 2 grid, one panel per reported subgroup
+d3 <- lapply(REPORT_SUBGROUP_LABELS, function(sg) pick("Approach 3", "Days 1-13", sg))
 fitted <- vapply(d3, nrow, integer(1)) > 0
-if (any(!fitted)) say("Figure 9: no Days 1-13 model for ", paste(SUBGROUP_LABELS[!fitted], collapse = ", "))
+if (any(!fitted)) say("Figure 9: no Days 1-13 model for ", paste(REPORT_SUBGROUP_LABELS[!fitted], collapse = ", "))
 xm3 <- do.call(x_max, d3[fitted])
+say("Figure 9: shared x max = ", sprintf("%.4f", xm3))
 p3 <- lapply(seq_along(d3), function(i) {
   if (!fitted[i]) return(plot_spacer())
-  shap_panel(d3[[i]], sprintf("%s – Days 1-13 (n test = %d)", SUBGROUP_LABELS[i], d3[[i]]$n_test[1]), xm3)
+  shap_panel(d3[[i]], sprintf("%s – Days 1-13 (n test = %d)", REPORT_SUBGROUP_LABELS[i], d3[[i]]$n_test[1]), xm3)
 })
-save_fig(wrap_plots(c(p3, list(plot_spacer())), ncol = 2), "method3_xgb_shap_top10_days1-13.png", 14, 14)
+save_fig(wrap_plots(p3, ncol = 2), "method3_xgb_shap_top10_days1-13.png", 14, 9.5)
 
-# Working / supplementary files: every other fitted model, one PNG each
-for (w in WINDOW_LEVELS[!WINDOW_LEVELS %in% c("Days 1-7", "Days 1-13")]) {
-  d <- pick("Approach 2", w); k <- as.integer(sub("Days 1-", "", w)) - 6L
-  save_fig(shap_panel(d, sprintf("Approach 2 – %s (n test = %d)", w, d$n_test[1]), x_max(d)),
-           sprintf("method2_xgb_shap_w%d.png", k), 8, 5)
-}
-for (key in SUBGROUP_KEYS) for (w in WINDOW_LEVELS[WINDOW_LEVELS != "Days 1-13"]) {
+# Working files: every other Approach 3 model, one PNG each (Approach 2 needs
+# none -- all of its windows are in Figure 6)
+for (key in REPORT_SUBGROUP_KEYS) for (w in WINDOW_LEVELS[WINDOW_LEVELS != "Days 1-13"]) {
   d <- pick("Approach 3", w, SUBGROUPS[[key]]$label)
   if (!nrow(d)) next                                  # skipped (too-small) cell
   k <- as.integer(sub("Days 1-", "", w)) - 6L

@@ -2,6 +2,8 @@
 # make_analytic_cohort_table.R -- supplementary CSV of analytic cohorts, Approaches 1-3
 # One row per analysis. Columns: starting participants, the number excluded at each step, and the final analytic sample
 # writes figures/supplement/supp_analytic_cohorts.csv
+# Approach 3 rows cover the four reported subgroups (Flu, GI, HEENT, Mental); the
+# "other" symptom subgroup is fitted but has no rows in this supplementary file.
 
 PROJECT_ROOT <- Sys.getenv("VISION_ROOT", ".")   # set VISION_ROOT, or run from the project root
 setwd(PROJECT_ROOT)
@@ -66,7 +68,9 @@ for (e in 7:13)
   rows[[length(rows) + 1]] <- to_row("Approach 2", paste0("Days 1-", e),
                                      stage_counts(acute, base$id, e, feat12))
 
-for (key in SUBGROUP_KEYS) {
+# reported subgroups only; "other" is excluded from the supplementary file
+A3_KEYS <- setdiff(SUBGROUP_KEYS, "other")
+for (key in A3_KEYS) {
   start <- subgroup_ids(acute_fill, key) # Day 1 symptom group members
   a_sub <- build_subgroup_acute(acute_fill, key)
   a_sub$day <- suppressWarnings(as.integer(sub(".*day_([0-9]+).*", "\\1", a_sub$redcap_event_name)))
@@ -79,6 +83,9 @@ for (key in SUBGROUP_KEYS) {
 }
 
 supp <- do.call(rbind, rows)
+# no "other" subgroup rows; 7 windows per reported subgroup
+stopifnot(!any(grepl("^Other symptom group", supp$Analysis)),
+          sum(supp$Approach == "Approach 3") == length(A3_KEYS) * 7)
 write.csv(supp, file.path(out_dir, "supp_analytic_cohorts.csv"), row.names = FALSE)
 
 # ---- check with saved pipeline outputs ----

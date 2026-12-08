@@ -1,12 +1,12 @@
 # make_thesis_tables_docx.R -- run locally, after 13_thesis_tables.R (step 2 of 2).
 #
-# Turns the CSVs written on the cluster by 13_thesis_tables.R into one Word file,
-# thesis_tables.docx, with Tables 4, 5, 6, 7, 8 and A1 in manuscript order
+# Turns the CSVs written on Longleaf by 13_thesis_tables.R into one Word file,
+# thesis_tables.docx, with Tables 4, 5 and A1 in manuscript order, then an
+# "Additional Files" section at the end with the XGBoost gain tables
+# (Additional files 1-3; formerly Tables 6-8, replaced in the main text by the
+# SHAP figures from 14_xgb_shap.R). Copy each table into the manuscript draft.
 #
 # One-time setup:  install.packages(c("flextable", "officer"))
-#
-# Usage:
-#   1. Rscript code/make_thesis_tables_docx.R results/thesis_tables or source locally
 #   Output: <in_dir>/thesis_tables.docx
 
 suppressPackageStartupMessages({
@@ -70,36 +70,14 @@ t3 <- rd("table5_baseline.csv")
 hdr <- t3[t3$level == -1, ]; t3 <- t3[t3$level != -1, ]
 ft3 <- flextable(t3[, c("Characteristic", "Value")]) |>
   set_header_labels(Characteristic = "Characteristic", Value = paste0(hdr$Value, "\u00b9")) |>
-  add_footer_lines("\u00b9 Mean (SD); n (%)")
+  add_footer_lines("\u00b9 Mean (SD); n (%); Median")
 ft3 <- style(ft3) |>
   padding(i = which(t3$level == 1), j = 1, padding.left = 14) |>
   font(fontname = FONT, part = "footer") |> fontsize(size = SIZE - 1, part = "footer")
 doc <- add_table(doc, ft3, "Table 5",
   "Baseline demographic and health characteristics of participants enrolled during acute infection period in Arm 1 of the VISION Study.")
 
-# ── Tables 6, 7 ─────────────────────────────────────────────────────────────
-a4 <- rd("table6_xgb_app1_top10.csv")
-doc <- add_table(doc, style(flextable(a4)) |> width(j = 1, width = 1.2) |> width(j = 2, width = 5.3),
-                 "Table 6", "Relative Feature Importance from XGBoost for Approach 1.")
-a5 <- rd("table7_xgb_app2_top3.csv")
-doc <- add_table(doc, style(flextable(a5)) |> width(j = 1, width = 1.2) |> width(j = 2, width = 5.3),
-                 "Table 7", "Relative Feature Importance from XGBoost for Approach 2.")
-
-# ── Table 8 (landscape) ──────────────────────────────────────────────────────
-doc <- body_end_section_portrait(doc)
-a6 <- rd("table8_xgb_app3_top3.csv")
-a6[is.na(a6)] <- ""
-ft_a6 <- flextable(a6) |>
-  add_header_row(values = c("", "Symptom Subgroup"), colwidths = c(1, ncol(a6) - 1))
-ft_a6 <- style(ft_a6) |>
-  align(i = 1, align = "center", part = "header") |>
-  width(j = 1, width = 0.9) |> width(j = 2:ncol(a6), width = 1.65) |>
-  fontsize(size = SIZE - 1, part = "body")
-doc <- add_table(doc, ft_a6, "Table 8",
-                 "Top 3 Relative Feature Importance from XGBoost for Approach 3.")
-doc <- body_end_section_landscape(doc)
-
-# ── Supplementary: Table A1 (sens/spec), back in portrait ─
+# ── Supplementary: Table A1 (sens/spec) ─────────────────────────────────────
 a3 <- rd("tableA1_sens_spec.csv")
 ft_a3 <- style(flextable(a3)) |>
   merge_v(j = "Subgroup") |>
@@ -108,6 +86,34 @@ ft_a3 <- style(flextable(a3)) |>
   align(j = 3:5, align = "center", part = "all")
 doc <- add_table(doc, ft_a3, "Table A1",
                  "Test Sensitivity/Specificity Across Observation Windows for Approach 3 ML Models.")
+
+# ── Additional Files: XGBoost gain tables (formerly Tables 6, 7, 8) ──────────
+doc <- body_add_fpar(doc, fpar(ftext("Additional Files",
+                                     fp_text(bold = TRUE, font.family = FONT, font.size = 12))))
+a4 <- rd("addfile1_xgb_app1_top10.csv")
+doc <- add_table(doc, style(flextable(a4)) |> width(j = 1, width = 1.2) |> width(j = 2, width = 5.3),
+                 "Additional file 1", "Relative Feature Importance from XGBoost for Approach 1.")
+a5 <- rd("addfile2_xgb_app2_top3.csv")
+doc <- add_table(doc, style(flextable(a5)) |> width(j = 1, width = 1.2) |> width(j = 2, width = 5.3),
+                 "Additional file 2", "Relative Feature Importance from XGBoost for Approach 2.")
+
+# Additional file 3 (landscape): the content above ends as a portrait section;
+# the landscape page is the last section, so no blank portrait page follows it
+doc <- body_end_section_portrait(doc)
+a6 <- rd("addfile3_xgb_app3_top3.csv")
+a6[is.na(a6)] <- ""
+ft_a6 <- flextable(a6) |>
+  add_header_row(values = c("", "Symptom Subgroup"), colwidths = c(1, ncol(a6) - 1))
+ft_a6 <- style(ft_a6) |>
+  align(i = 1, align = "center", part = "header") |>
+  # 1 window column + 4 subgroup columns: 0.9 + 4 x 2.0 = 8.9 in, within the
+  # 9 in text width of a landscape page with 1 in margins
+  width(j = 1, width = 0.9) |> width(j = 2:ncol(a6), width = 2.0) |>
+  fontsize(size = SIZE - 1, part = "body")
+doc <- add_table(doc, ft_a6, "Additional file 3",
+                 "Top 3 Relative Feature Importance from XGBoost for Approach 3.")
+doc <- body_set_default_section(doc, prop_section(
+  page_size = page_size(orient = "landscape"), type = "nextPage"))
 
 print(doc, target = out)
 message("wrote ", out)

@@ -8,7 +8,9 @@
 #    harmonize_cv_se() (CV SE = SD/sqrt(5)), best config per window by CV AUC.
 #    Classical summaries are the harmonized ones saved by 09.
 # 3. Combined summary (5 models x 5 subgroups x 7 windows) with sample sizes
-#    and small-cell flags; figures.
+#    and small-cell flags; figures. The summary CSV keeps all five subgroups;
+#    the figures and app3_mlp_lstm_figure_data.csv cover the four reported
+#    subgroups (REPORT_SUBGROUP_KEYS; "other" is fitted but not reported).
 #
 # Outputs: results/approach3/*.csv, figures/approach3/*.png, rds/app3/assembled_app3.rds
 # Does NOT load keras3.
@@ -200,38 +202,42 @@ if (!is.null(classical_summ) || !is.null(best_mlp) || !is.null(best_lstm)) {
   stopifnot(!any(as.character(app3_summary$subgroup) == "NVD"))
   write_tbl(app3_summary, "app3_combined_summary")
 
-  # Figures
-  for (key in SUBGROUP_KEYS) {
+  # Figures: reported subgroups only ("other" stays in the CSVs above)
+  for (key in REPORT_SUBGROUP_KEYS) {
     save_fig(subgroup_panel(app3_summary, SUBGROUPS[[key]]$label),
              sprintf("method3_%s_panel.png", key), width = 23, height = 13)
   }
-  save_fig(subgroup_grid(app3_summary, "AUC", "line"),      "method3_subgroup_auc_lines.png",      14, 20)
-  save_fig(subgroup_grid(app3_summary, "Accuracy", "line"), "method3_subgroup_accuracy_lines.png", 14, 20)
-  save_fig(subgroup_grid(app3_summary, "AUC", "bar"),       "method3_subgroup_auc_bars.png",       24, 26)
-  save_fig(subgroup_grid(app3_summary, "Accuracy", "bar"),  "method3_subgroup_accuracy_bars.png",  24, 26)
-  save_fig(subgroup_heatmap(app3_summary, "CV_AUC", "CV AUC"), "method3_cv_auc_heatmap.png",   9, 17)
-  save_fig(subgroup_heatmap(app3_summary, "AUC", "Test AUC"),  "method3_test_auc_heatmap.png", 9, 17)
+  # grid heights are sized for four subgroup rows
+  save_fig(subgroup_grid(app3_summary, "AUC", "line"),      "method3_subgroup_auc_lines.png",      14, 16)
+  save_fig(subgroup_grid(app3_summary, "Accuracy", "line"), "method3_subgroup_accuracy_lines.png", 14, 16)
+  save_fig(subgroup_grid(app3_summary, "AUC", "bar"),       "method3_subgroup_auc_bars.png",       24, 21)
+  save_fig(subgroup_grid(app3_summary, "Accuracy", "bar"),  "method3_subgroup_accuracy_bars.png",  24, 21)
+  save_fig(subgroup_heatmap(app3_summary, "CV_AUC", "CV AUC"), "method3_cv_auc_heatmap.png",   9, 14)
+  save_fig(subgroup_heatmap(app3_summary, "AUC", "Test AUC"),  "method3_test_auc_heatmap.png", 9, 14)
 
   # MLP vs LSTM (best config per window), styled like Approach 2's
   # method2_mlp_lstm_panel.png. Small-cell flags are NOT drawn; they are in
   # this CSV (flag, reason, n_test, pos_test, neg_test) next to every value.
+  # mlp_lstm_data() keeps the reported subgroups only, so the CSV holds exactly
+  # the values drawn in the figures.
   if (!is.null(best_mlp) || !is.null(best_lstm)) {
-    write_tbl(mlp_lstm_data(app3_summary) %>%
-                select(subgroup, key, window_label, model, config, n_train, n_test,
-                       pos_test, neg_test, flag, reason, AUC, AUC_SE, CV_AUC, CV_AUC_SE,
-                       Accuracy, Accuracy_SE, CV_Accuracy, CV_Accuracy_SE) %>%
-                arrange(subgroup, model, window_label),
-              "app3_mlp_lstm_figure_data")
-    for (key in SUBGROUP_KEYS) {
+    fig_data <- mlp_lstm_data(app3_summary) %>%
+      select(subgroup, key, window_label, model, config, n_train, n_test,
+             pos_test, neg_test, flag, reason, AUC, AUC_SE, CV_AUC, CV_AUC_SE,
+             Accuracy, Accuracy_SE, CV_Accuracy, CV_Accuracy_SE) %>%
+      arrange(subgroup, model, window_label)
+    stopifnot(all(fig_data$key %in% REPORT_SUBGROUP_KEYS))
+    write_tbl(fig_data, "app3_mlp_lstm_figure_data")
+    for (key in REPORT_SUBGROUP_KEYS) {
       save_fig(subgroup_mlp_lstm_panel(app3_summary, SUBGROUPS[[key]]$label),
                sprintf("method3_%s_mlp_lstm_panel.png", key), width = 12, height = 10)
     }
-    save_fig(mlp_lstm_grid(app3_summary, "AUC"),      "method3_mlp_lstm_auc_grid.png",      12, 22)
-    save_fig(mlp_lstm_grid(app3_summary, "Accuracy"), "method3_mlp_lstm_accuracy_grid.png", 12, 22)
+    save_fig(mlp_lstm_grid(app3_summary, "AUC"),      "method3_mlp_lstm_auc_grid.png",      12, 18)
+    save_fig(mlp_lstm_grid(app3_summary, "Accuracy"), "method3_mlp_lstm_accuracy_grid.png", 12, 18)
   }
   if (length(history_rows)) {
     history_df <- bind_rows(history_rows)
-    for (key in SUBGROUP_KEYS) {
+    for (key in REPORT_SUBGROUP_KEYS) {
       p_hist <- lstm_history_plot(history_df, SUBGROUPS[[key]]$label)
       if (!is.null(p_hist)) save_fig(p_hist, sprintf("method3_%s_lstm_history.png", key), 14, 6)
     }
