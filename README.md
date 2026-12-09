@@ -41,11 +41,20 @@ Subgroups can overlap: a participant may belong to more than one.
 ## Repository structure
 
 ```
+additional-files/            Files of tables, figures additionally submitted
 code/            Analysis notebooks, shared functions and the table builder
 code/cluster/    Slurm pipeline used to produce the results
 figures/         Figures
 results/         Performance tables, feature importance and manuscript tables
 ```
+
+### `additional-files/`
+
+| File | Purpose |
+|---|---|
+| `Additional file 1.csv` | Analytic sample for model training for Approach 1-3 |
+| `Additional file 2.png` | CV and test AUC across observation windows for Approach 3 ML models |
+| `Additional file 3.png` | CV and test accuracy across observation windows for Approach 3 ML models |
 
 ### `code/`
 
