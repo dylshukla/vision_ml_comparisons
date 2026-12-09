@@ -1,5 +1,4 @@
-# 12_assemble_app3.R -- Approach 3: reload every piece, check completeness,
-#                       build tables and figures. Safe to rerun any time.
+# 12_assemble_app3.R -- Approach 3: reload every piece, check completeness, build tables and figures
 #
 # 1. Inventory of every expected .rds (classical 35, MLP 35 x 96, LSTM 35 x 72),
 #    reported by stage with ready-to-paste resubmission lines.
@@ -10,10 +9,9 @@
 # 3. Combined summary (5 models x 5 subgroups x 7 windows) with sample sizes
 #    and small-cell flags; figures. The summary CSV keeps all five subgroups;
 #    the figures and app3_mlp_lstm_figure_data.csv cover the four reported
-#    subgroups (REPORT_SUBGROUP_KEYS; "other" is fitted but not reported).
+#    subgroups (REPORT_SUBGROUP_KEYS)
 #
 # Outputs: results/approach3/*.csv, figures/approach3/*.png, rds/app3/assembled_app3.rds
-# Does NOT load keras3.
 # Usage: Rscript --vanilla code/cluster/12_assemble_app3.R [--strict]
 
 PROJECT_ROOT <- Sys.getenv("VISION_ROOT", unset = NA)

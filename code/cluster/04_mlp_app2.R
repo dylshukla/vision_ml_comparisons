@@ -1,13 +1,9 @@
 # 04_mlp_app2.R -- Keras MLP, Approach 2, one (window, config block) per array task.
 #
-# Same pattern as 03_lstm_app2.R: array task -> (window, block of configs from
-# generate_mlp_config_grid()), the Rmd's exact run_mlp_keras_single() call per
-# config, $model stripped, one .rds per config, finished configs skipped.
-# run_mlp_keras() / run_mlp_keras_cv() re-seed on entry, so configs are
-# independent of run order.
+# Same pattern as 03_lstm_app2.R
 #
-# Reads:  rds/processed_sets_mlp.rds
-# Writes: rds/mlp_app2/w<w>_c<ii>.rds
+# Inputs:  rds/processed_sets_mlp.rds
+# Outputs: rds/mlp_app2/w<w>_c<ii>.rds
 
 PROJECT_ROOT <- Sys.getenv("VISION_ROOT", unset = NA)
 if (is.na(PROJECT_ROOT)) {

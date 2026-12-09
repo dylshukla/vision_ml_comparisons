@@ -1,9 +1,8 @@
 #!/usr/bin/env Rscript
 # make_analytic_cohort_table.R -- supplementary CSV of analytic cohorts, Approaches 1-3
 # One row per analysis. Columns: starting participants, the number excluded at each step, and the final analytic sample
-# writes figures/supplement/supp_analytic_cohorts.csv
-# Approach 3 rows cover the four reported subgroups (Flu, GI, HEENT, Mental); the
-# "other" symptom subgroup is fitted but has no rows in this supplementary file.
+# writes figures/supplement/supp_analytic_cohorts.csv (table, then a title row and a caption row)
+# Approach 3 rows cover all five fitted subgroups (Flu, GI, HEENT, Mental, Other)
 
 PROJECT_ROOT <- Sys.getenv("VISION_ROOT", ".")   # set VISION_ROOT, or run from the project root
 setwd(PROJECT_ROOT)
@@ -68,8 +67,8 @@ for (e in 7:13)
   rows[[length(rows) + 1]] <- to_row("Approach 2", paste0("Days 1-", e),
                                      stage_counts(acute, base$id, e, feat12))
 
-# reported subgroups only; "other" is excluded from the supplementary file
-A3_KEYS <- setdiff(SUBGROUP_KEYS, "other")
+# every fitted subgroup, "other" included
+A3_KEYS <- SUBGROUP_KEYS
 for (key in A3_KEYS) {
   start <- subgroup_ids(acute_fill, key) # Day 1 symptom group members
   a_sub <- build_subgroup_acute(acute_fill, key)
@@ -83,10 +82,20 @@ for (key in A3_KEYS) {
 }
 
 supp <- do.call(rbind, rows)
-# no "other" subgroup rows; 7 windows per reported subgroup
-stopifnot(!any(grepl("^Other symptom group", supp$Analysis)),
+# 7 windows per subgroup, "other" included
+stopifnot(sum(grepl("^Other symptom group", supp$Analysis)) == 7,
           sum(supp$Approach == "Approach 3") == length(A3_KEYS) * 7)
-write.csv(supp, file.path(out_dir, "supp_analytic_cohorts.csv"), row.names = FALSE)
+supp_file <- file.path(out_dir, "supp_analytic_cohorts.csv")
+write.csv(supp, supp_file, row.names = FALSE)
+# title and caption as the last two rows (one quoted cell each)
+supp_notes <- c(
+  "Analytic sample for model training for Approach 1-3",
+  paste("Participants excluded at each sequential step, starting from all enrolled participants",
+        "(Approaches 1-2) or Day-1 symptom subgroup members (Approach 3); the analytic sample was",
+        "split 80/20 into training and test sets.")
+)
+write.table(data.frame(supp_notes), supp_file, append = TRUE, sep = ",",
+            row.names = FALSE, col.names = FALSE, qmethod = "double")
 
 # ---- check with saved pipeline outputs ----
 exp12 <- c("Day 1" = 2472, "Days 1-7" = 1848, "Days 1-8" = 1773, "Days 1-9" = 1712,

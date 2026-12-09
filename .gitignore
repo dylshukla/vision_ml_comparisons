@@ -9,6 +9,7 @@ thesis.Rproj
 # Code for de-identification in separate cluster
 code/check_deidentified_cluster.R
 code/deidentify_vision_cluster.R
+code/run_deid.sh
 
 # Private data
 data/

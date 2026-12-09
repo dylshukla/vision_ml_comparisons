@@ -6,19 +6,12 @@
 # For each data set (Approach 1; Approach 2 windows 1-7; Approach 3 cells), on a
 # stratified 80% subsample of the training set (the size of one CV training
 # fold) after the same constant-column rule:
-#   XGBoost  xgb_es_fit() (early-stopping pass + refit = one tuning fit) for
-#            TIME_N_RANDOM random grid rows (expected cost) and the four
-#            max_depth = 6, no-subsampling rows (heavy corner, upper bound)
-#   enet     one glmnet path (50 lambdas) at alpha = 0.5
-#   RF       one forest with 1000 trees at mtry = 10 (randomForest; ranger
-#            for Approach 1)
-# Projection per task = per-fit time x number of fits caret makes:
-#   XGBoost 1,296 x 5 folds + 1 final; enet 7 alphas x 5 folds + 1;
-#   RF 5 mtry x 5 folds + 1. Walltime = 1.5 x the expected projection, rounded
-#   up to whole hours.
+#   XGBoost :  xgb_es_fit() (early-stopping pass + refit = one tuning fit) for TIME_N_RANDOM random grid rows (expected cost) and the four max_depth = 6, no-subsampling rows (heavy corner, upper bound)
+#   enet: one glmnet path (50 lambdas) at alpha = 0.5
+#   RF : one forest with 1000 trees at mtry = 10 (randomForest; ranger for Approach 1)
 #
-# Reads:  rds/approach1_sets.rds, rds/processed_sets.rds, rds/app3/processed_<key>.rds
-# Writes: results/timing_classical.csv, results/timing_classical_projection.csv
+# Inputs:  rds/approach1_sets.rds, rds/processed_sets.rds, rds/app3/processed_<key>.rds
+# Outputs: results/timing_classical.csv, results/timing_classical_projection.csv
 # Usage:  sbatch code/cluster/02b_timing_classical.sh   (after 01 and 08)
 
 PROJECT_ROOT <- Sys.getenv("VISION_ROOT", unset = NA)

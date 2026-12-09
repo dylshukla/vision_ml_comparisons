@@ -1,11 +1,5 @@
-# make_thesis_tables_docx.R -- run locally, after 13_thesis_tables.R (step 2 of 2).
-#
-# Turns the CSVs written on Longleaf by 13_thesis_tables.R into one Word file,
-# thesis_tables.docx, with Tables 4, 5 and A1 in manuscript order, then an
-# "Additional Files" section at the end with the XGBoost gain tables
-# (Additional files 1-3; formerly Tables 6-8, replaced in the main text by the
-# SHAP figures from 14_xgb_shap.R). Copy each table into the manuscript draft.
-#
+# make_thesis_tables_docx.R -- run after 13_thesis_tables.R
+# Turns the CSVs written on the cluster by 13_thesis_tables.R into a Word file for manuscript tables
 # One-time setup:  install.packages(c("flextable", "officer"))
 #   Output: <in_dir>/thesis_tables.docx
 
@@ -25,7 +19,7 @@ rd <- function(f) {
   if (!file.exists(p)) stop("missing ", p, " -- did 13_thesis_tables.R finish?")
   read.csv(p, check.names = FALSE, stringsAsFactors = FALSE, na.strings = "")
 }
-BIG_MARK <- ""   # thousands separator for Table 4 ("" -> 1327, as in the manuscript; "," -> 1,327)
+BIG_MARK <- ""
 comma <- function(x) format(x, big.mark = BIG_MARK, trim = TRUE)
 
 FONT <- "Times New Roman"; SIZE <- 10
@@ -40,8 +34,8 @@ style <- function(ft) {
     hline_bottom(border = fp_border(width = 1), part = "header") |>
     hline_bottom(border = fp_border(width = 1), part = "body") |>
     padding(padding = 2, part = "all") |>
-    autofit() |>                                   # compute column widths now ...
-    set_table_properties(layout = "fixed")         # ... and keep them in Word/LibreOffice
+    autofit() |>
+    set_table_properties(layout = "fixed")
 }
 caption <- function(doc, label, text) {
   body_add_fpar(doc, fpar(
@@ -70,14 +64,14 @@ t3 <- rd("table5_baseline.csv")
 hdr <- t3[t3$level == -1, ]; t3 <- t3[t3$level != -1, ]
 ft3 <- flextable(t3[, c("Characteristic", "Value")]) |>
   set_header_labels(Characteristic = "Characteristic", Value = paste0(hdr$Value, "\u00b9")) |>
-  add_footer_lines("\u00b9 Mean (SD); n (%); Median")
+  add_footer_lines("\u00b9 Mean (SD); n (%); Median (IQR)")
 ft3 <- style(ft3) |>
   padding(i = which(t3$level == 1), j = 1, padding.left = 14) |>
   font(fontname = FONT, part = "footer") |> fontsize(size = SIZE - 1, part = "footer")
 doc <- add_table(doc, ft3, "Table 5",
   "Baseline demographic and health characteristics of participants enrolled during acute infection period in Arm 1 of the VISION Study.")
 
-# ── Supplementary: Table A1 (sens/spec) ─────────────────────────────────────
+# ── sens/spec table ─────────────────────────────────────
 a3 <- rd("tableA1_sens_spec.csv")
 ft_a3 <- style(flextable(a3)) |>
   merge_v(j = "Subgroup") |>
@@ -87,7 +81,7 @@ ft_a3 <- style(flextable(a3)) |>
 doc <- add_table(doc, ft_a3, "Table A1",
                  "Test Sensitivity/Specificity Across Observation Windows for Approach 3 ML Models.")
 
-# ── Additional Files: XGBoost gain tables (formerly Tables 6, 7, 8) ──────────
+# ── Additional Files: XGBoost gain tables ──────────
 doc <- body_add_fpar(doc, fpar(ftext("Additional Files",
                                      fp_text(bold = TRUE, font.family = FONT, font.size = 12))))
 a4 <- rd("addfile1_xgb_app1_top10.csv")
@@ -97,8 +91,7 @@ a5 <- rd("addfile2_xgb_app2_top3.csv")
 doc <- add_table(doc, style(flextable(a5)) |> width(j = 1, width = 1.2) |> width(j = 2, width = 5.3),
                  "Additional file 2", "Relative Feature Importance from XGBoost for Approach 2.")
 
-# Additional file 3 (landscape): the content above ends as a portrait section;
-# the landscape page is the last section, so no blank portrait page follows it
+# Additional file 3 (landscape)
 doc <- body_end_section_portrait(doc)
 a6 <- rd("addfile3_xgb_app3_top3.csv")
 a6[is.na(a6)] <- ""

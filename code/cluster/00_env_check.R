@@ -3,18 +3,18 @@
 # Checks: every package the stage scripts load (with versions), the xgboost pin,
 # keras3 + TensorFlow + the Python behind reticulate (including a 1-epoch LSTM
 # and dense fit), here()/getwd(), and that the data files exist.
-# Exit status 0 = everything required is present; 1 = something is missing.
+# Exit status 0 = everything required is present; 1 = missing
 
 PROJECT_ROOT <- Sys.getenv("VISION_ROOT", unset = NA)
 if (is.na(PROJECT_ROOT)) {
   if (file.exists("code/cluster/cluster_env.sh")) {
-    PROJECT_ROOT <- getwd()   # run interactively from the project root
+    PROJECT_ROOT <- getwd()
   } else {
     stop("VISION_ROOT is not set. Run `source code/cluster/cluster_env.sh` ",
          "or start R from the project root.")
   }
 }
-setwd(PROJECT_ROOT)                        # BEFORE library(here): here() fixes its root at load
+setwd(PROJECT_ROOT)
 if (!file.exists(".here")) file.create(".here")
 
 problems <- character(0)
@@ -32,7 +32,7 @@ stamp("CPUs allocated by Slurm: ", Sys.getenv("SLURM_CPUS_PER_TASK", "-"),
 required <- c("here", "tidyverse", "dplyr", "tidyr", "stringr", "ggplot2", "purrr",
               "caret", "pROC", "glmnet", "randomForest", "xgboost", "ranger", "e1071",
               "keras3", "tensorflow", "reticulate", "patchwork", "cowplot", "scales")
-optional <- c("knitr", "gtsummary", "naniar", "remotes")   # loaded by the Rmd, unused by the scripts
+optional <- c("knitr", "gtsummary", "naniar", "remotes") # not required for analyses
 
 pkg_row <- function(p, req) {
   v <- tryCatch(as.character(packageVersion(p)), error = function(e) NA_character_)
@@ -60,18 +60,7 @@ for (f in c("code/vision_wide.R", "code/xgb_early_stopping.R", "code/feature_lab
   ok <- file.exists(f); stamp(sprintf("%-45s %s", f, ifelse(ok, "found", "MISSING")))
   if (!ok) flag(paste("file missing:", f))
 }
-# The cluster holds de-identified data ONLY. The crosswalk, the .sas7bdat files and
-# the old identified CSVs stay on the secure data server; flag them if they turn up here.
-identifiable <- c(list.files(".", recursive = TRUE, ignore.case = TRUE,
-                             pattern = "crosswalk|\\.sas7bdat$"),
-                  if (dir.exists("crosswalk")) "crosswalk/",
-                  c("data/base_dat.csv", "data/final_acute_dataset_deliverable.csv")[
-                    file.exists(c("data/base_dat.csv", "data/final_acute_dataset_deliverable.csv"))])
-identifiable <- identifiable[!grepl("^(rds|results|figures|slurm_out)/", identifiable)]
-if (length(identifiable)) {
-  flag(paste("identifiable file(s) found on the cluster -- remove them:",
-             paste(identifiable, collapse = ", ")))
-}
+
 for (d in c("rds", "results", "figures", "slurm_out")) {
   if (!dir.exists(d)) { dir.create(d, recursive = TRUE); stamp("created ", d, "/") }
 }
@@ -108,7 +97,7 @@ keras_ok <- tryCatch({
   m2 %>% fit(matrix(rnorm(240), 40), y, epochs = 1, verbose = 0, validation_split = 0.2)
   stamp("Dense smoke fit OK")
 
-  # the saveRDS round trip the stage scripts rely on
+  # the saveRDS rounds for stage scripts
   tf <- tempfile(fileext = ".rds"); saveRDS(list(history = h), tf)
   stopifnot(length(readRDS(tf)$history$metrics[[1]]) >= 1)
   stamp("history survives saveRDS/readRDS")

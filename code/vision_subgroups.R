@@ -1,16 +1,13 @@
 # ══════════════════════════════════════════════════════════════════════════════
 # vision_subgroups.R -- Approach 3 (symptom subgroups) helpers
 #
-# Source AFTER code/vision_wide.R. Everything model-related (splits, encoders,
-# grids, fitting, CV, metrics, results tables) comes from vision_wide.R exactly
-# as Approaches 1 and 2 use it. This file only adds what is specific to
-# Approach 3:
+# Source after code/vision_wide.R. Everything model-related (splits, encoders,
+# grids, fitting, CV, metrics, results tables) comes from vision_wide.R as needed for Approaches 1 and 2 
+# This file only adds to Approach 3:
 #   1. the subgroup definitions and the symptom-gate filling;
 #   2. building each subgroup's acute + baseline inputs (Approach 2 features
 #      plus that subgroup's symptom items);
-#   3. symptom encoding that mirrors the Approach 2 conventions
-#      (classical: ordered factor, like health_cur; MLP / LSTM: 1-4 codes,
-#      z-scored at fit time);
+#   3. symptom encoding that mirrors the Approach 2 conventions (classical: ordered factor, like health_cur; MLP / LSTM: 1-4 codes, z-scored at fit time);
 #   4. per-cell sample-size bookkeeping and small-cell flags;
 #   5. the plotting helpers shared by 12_assemble_app3.R and vision_subgroups.Rmd.
 #
@@ -38,20 +35,17 @@ SUBGROUPS <- list(
 )
 SUBGROUP_KEYS   <- names(SUBGROUPS)
 SUBGROUP_LABELS <- vapply(SUBGROUPS, `[[`, character(1), "label")
-# Subgroups shown in manuscript tables and figures. "other" is still
-# preprocessed, fitted and kept in the results CSVs, but is not reported.
+# Subgroups shown in manuscript tables and figures
 REPORT_SUBGROUP_KEYS   <- setdiff(SUBGROUP_KEYS, "other")
 REPORT_SUBGROUP_LABELS <- SUBGROUP_LABELS[REPORT_SUBGROUP_KEYS]
 SYMPTOM_LEVELS  <- c("No", "Mild", "Moderate", "Severe")
 
-# Approach 3 symptom stems must be in the deep-learning scaling list (checked
-# whenever vision_wide.R is loaded; the table/figure scripts 14 and 15 source
-# this file on its own and never scale anything)
+# check for scaling list for Approach 3 symptom stems
 if (exists("DL_SYMPTOM_STEMS")) {
   stopifnot(setequal(unlist(lapply(SUBGROUPS, `[[`, "symptoms")), DL_SYMPTOM_STEMS))
 }
 
-# Acute and baseline feature sets: IDENTICAL to Approach 2 (01_preprocess.R),
+# Acute and baseline feature sets: identical to Approach 2 (01_preprocess.R),
 # so a subgroup model differs from Approach 2 only by (a) its participants and
 # (b) the added symptom items.
 APP2_ACUTE_VARS <- c("id", "redcap_event_name", "sym_yn", "health_cur", "pre_health")
@@ -67,11 +61,7 @@ APP2_BASELINE_VARS <- c(
 
 # ── 2. Gate filling ───────────────────────────────────────────────────────────
 #' Fill skipped follow-up items when a gate question was answered "No"
-#'
-#' The diary only shows the symptom items when the gate is 1, so on a day the
-#' gate is 0 the items are structurally missing. They are filled with `value`
-#' ONLY where they are NA, and only where the gate is a recorded 0 (a missing
-#' gate leaves its items missing).
+#' The diary only shows the symptom items when the gate is 1, so on a day the gate is 0 the items are missing. Filled with `value` where they are NA, and only where the gate is a recorded 0 (a missing gate leaves its items missing).
 fill_if_skipped <- function(df, gate, vars, value) {
   idx <- !is.na(df[[gate]]) & df[[gate]] == 0
   if (any(idx)) {
@@ -83,7 +73,7 @@ fill_if_skipped <- function(df, gate, vars, value) {
 }
 
 #' Apply the two-level gate structure used in the old vision_subgroups.Rmd
-#'   sym_yn = 0           -> every *_acute_yn = 0
+#'   sym_yn = 0  -> every *_acute_yn = 0
 #'   <group>_acute_yn = 0 -> that group's symptoms = 1 ("No")
 fill_acute_symptoms <- function(acute_df) {
   gates <- vapply(SUBGROUPS, `[[`, character(1), "gate")
@@ -96,7 +86,6 @@ fill_acute_symptoms <- function(acute_df) {
     acute_df <- fill_if_skipped(acute_df, SUBGROUPS[[k]]$gate, SUBGROUPS[[k]]$symptoms, 1)
   }
   
-  # every symptom value must now be a valid 1-4 code (or NA)
   sym <- unlist(lapply(SUBGROUPS, `[[`, "symptoms"))
   bad <- sym[vapply(sym, function(v) any(!is.na(acute_df[[v]]) & !acute_df[[v]] %in% 1:4), logical(1))]
   if (length(bad)) stop("symptom item(s) with values outside 1-4: ", paste(bad, collapse = ", "))
@@ -126,7 +115,6 @@ baseline_features_app3 <- function(baseline_df) {
 
 # ── 4. Symptom encoding ───────────────────────────────────────────────────────
 #' Wide columns belonging to a set of symptom stems (`fever`, `fever_d3`, ...).
-#' Anchored match: `pain` must not pick up `chest_pain_d1`.
 symptom_columns <- function(df, symptoms) {
   pat <- paste0("^(", paste(symptoms, collapse = "|"), ")(_d\\d+)?$")
   grep(pat, names(df), value = TRUE)
@@ -173,12 +161,9 @@ cell_counts <- function(pair, k = 5, target_col = "sym_yn_d14") {
 }
 
 #' Small-cell rule: every cell is run and small cells are flagged.
-#'   insufficient : the code cannot run -- fewer than k cases of a class in
-#'                  training (stratified k-fold CV needs >= 1 per fold) or fewer
-#'                  than 2 of a class in test (no ROC / bootstrap). Not fitted.
-#'   small        : runs, but < 10 positives or negatives in test, or < 5 of a
-#'                  class in a CV validation fold. Fitted and reported, flagged.
-#'   ok           : otherwise.
+#'   insufficient : code cannot run -- fewer than k cases of a class in training (stratified k-fold CV needs >= 1 per fold) or fewer than 2 of a class in test (no ROC / bootstrap). Not fitted.
+#'   small : runs, but < 10 positives or negatives in test, or < 5 of a class in a CV validation fold flagged
+#'   ok : otherwise
 flag_cell <- function(cc, k = 5, min_test = 10, min_fold = 5) {
   if (is.null(cc) || nrow(cc) == 0) return(list(flag = "insufficient", reason = "no data"))
   r <- character(0)
@@ -346,18 +331,12 @@ prep_plot_data <- function(summ) {
     mutate(model = factor(model, levels = MODEL_LEVELS),
            window_label = factor(as.character(window_label), levels = WINDOW_LEVELS),
            subgroup = factor(as.character(subgroup), levels = REPORT_SUBGROUP_LABELS))
-  # small-cell flags are reported only in the CSV outputs, never on figures
+  # small-cell flags are reported only in the CSV outputs
 }
 
-#' Room (pt) above the panel for the rotated value labels: the full length of a
-#' bold "0.903" label at `text_size` (mm), plus a little clearance. The panel
-#' stops at exactly 1.0 and labels near the top run into this space.
 bar_label_pad <- function(text_size) ceiling(text_size * 5 * 0.62 * ggplot2::.pt + 4)
 
-#' Grouped bar chart of one metric across windows, one subgroup.
-#' The y-axis runs to 1.10 with ticks only up to 1.0; the rotated labels sit inside
-#' the panel, clear of the top border (clip off is kept for safety). Every panel of
-#' a figure uses the same text_size and therefore the same label_pad.
+# Grouped bar chart of one metric across windows, one subgroup
 subgroup_bar_plot <- function(d, metric, se, y_label, title, text_size = 3.0,
                               label_pad = bar_label_pad(text_size)) {
   ggplot(d, aes(x = window_label, y = .data[[metric]], fill = model)) +
@@ -412,10 +391,12 @@ subgroup_grid <- function(summ, family = c("AUC", "Accuracy"), type = c("line", 
       geom_line(linewidth = 0.8) +
       geom_point(size = 2.2) +
       scale_colour_manual(values = MODEL_COLORS, name = "Model", drop = FALSE) +
-      scale_x_discrete(drop = FALSE) +
-      scale_y_continuous(breaks = seq(0, 1, 0.1)) +
-      # shared y_lo across the grid; the panel ends exactly at 1.0
-      coord_cartesian(ylim = c(y_lo, 1), expand = FALSE, clip = "off") +
+      # x keeps padding so the end-window labels (Days 1-7, Days 1-13) sit
+      # inside the panel; y has none, so the panel ends exactly at 1.0
+      scale_x_discrete(drop = FALSE, expand = expansion(add = 0.4)) +
+      scale_y_continuous(breaks = seq(0, 1, 0.1), expand = c(0, 0)) +
+      # shared y_lo across the grid
+      coord_cartesian(ylim = c(y_lo, 1), clip = "off") +
       labs(title = paste(lbl, "-", ttl), x = "Observation Window", y = ttl) +
       theme_bw(base_size = 11) +
       theme(panel.grid.minor = element_blank(), legend.position = "bottom",

@@ -42,3 +42,5 @@
 "Approach 3","Other symptom group, Days 1-11",417,19,190,15,17,0,0,176
 "Approach 3","Other symptom group, Days 1-12",417,19,205,13,15,0,0,165
 "Approach 3","Other symptom group, Days 1-13",417,19,214,10,15,0,0,159
+"Analytic sample for model training for Approach 1-3"
+"Participants excluded at each sequential step, starting from all enrolled participants (Approaches 1-2) or Day-1 symptom subgroup members (Approach 3); the analytic sample was split 80/20 into training and test sets."

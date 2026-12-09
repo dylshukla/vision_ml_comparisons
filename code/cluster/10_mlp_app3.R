@@ -6,8 +6,8 @@
 # finished configs skipped on resubmission. Inputs come from preprocess_mlp()
 # (numeric-only; symptom items as raw 1-4 codes).
 #
-# Reads:  rds/app3/processed_<subgroup>.rds
-# Writes: rds/app3/mlp/<subgroup>_w<w>_c<ii>.rds
+# Inputs:  rds/app3/processed_<subgroup>.rds
+# Outputs: rds/app3/mlp/<subgroup>_w<w>_c<ii>.rds
 
 PROJECT_ROOT <- Sys.getenv("VISION_ROOT", unset = NA)
 if (is.na(PROJECT_ROOT)) {

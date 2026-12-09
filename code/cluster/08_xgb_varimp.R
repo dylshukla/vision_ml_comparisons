@@ -1,27 +1,20 @@
-# 08_xgb_varimp.R -- XGBoost relative feature importance (top 10) for
-#                    Approach 1 and every Approach 2 observation window.
-#
-# No refitting. Approach 2 importances are read from the caret fits already
-# saved by 05_classical_app2.R (rds/classical_app2/w1.rds ... w7.rds), where
-# evaluate_models_across_windows() stored varImp(xgb_model). Approach 1 is read
-# from results/approach1_xgb_varimp.csv written by 06a_approach1_classical.R.
+# 08_xgb_varimp.R -- XGBoost relative feature importance (top 10) for Approach 1 and every Approach 2 observation window.
 #
 # Importance = caret::varImp() on xgbTree = XGBoost "Gain", rescaled so the
 # top feature in each model = 100.
 #
-# Writes:
+# Outputs:
 #   results/approach2_xgb_varimp_all.csv   every feature, every window (raw names)
 #   results/xgb_top10_varimp.csv           top 10 per model, long format, labelled
 #   results/xgb_top10_varimp_wide.csv      one column per model, "label (score)"
 #
-# Usage (from the project root):  sbatch code/cluster/08_xgb_varimp.sh
-#   or interactively:             Rscript --vanilla code/cluster/08_xgb_varimp.R
+# Usage (from the project root):  sbatch code/cluster/08_xgb_varimp.sh or interactively: Rscript --vanilla code/cluster/08_xgb_varimp.R
 
 PROJECT_ROOT <- Sys.getenv("VISION_ROOT", ".")
 setwd(PROJECT_ROOT)
 
 suppressPackageStartupMessages({
-  library(caret)     # so the stored train / varImp.train objects deserialize cleanly
+  library(caret)     # the stored train / varImp.train objects deserialize cleanly
   library(dplyr)
 })
 
@@ -83,7 +76,7 @@ label_feature <- function(f) {
   for (p in names(pre)) if (startsWith(f, p)) {
     return(paste0(pre[[p]], gsub("^'|'$", "", substring(f, nchar(p) + 1))))
   }
-  add_poly(f)   # fall back to the raw name so nothing is silently hidden
+  add_poly(f)
 }
 
 top_n_tbl <- function(imp_df, model_label) {

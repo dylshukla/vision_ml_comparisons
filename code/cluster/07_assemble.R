@@ -1,18 +1,10 @@
-# 07_assemble.R -- reload every piece, check completeness, rebuild the Rmd's
-#                  objects, tables and figures.
+# 07_assemble.R -- reload every piece, check completeness, rebuild the Rmd's objects, tables and figures.
 #
-# 1. Inventory: every expected .rds is checked; anything missing is reported by
-#    stage and ARRAY INDEX, with a ready-to-paste resubmission line.
+# 1. Inventory: every expected .rds is checked; anything missing is reported by stage and ARRAY INDEX
 # 2. Each stage that is complete is assembled exactly as in vision_model.Rmd
-#    (nested window -> config lists in grid order, the same builders, the same
-#    stopifnot() checks); incomplete stages are skipped with a warning, so
-#    Priority 1 results can be assembled before Priority 2 finishes.
+#    (nested window -> config lists in grid order, the same builders, the same stopifnot() checks)
 # 3. Tables -> results/*.csv, figures -> figures/*.png, objects -> rds/assembled_*.rds
-#
-# Does NOT load keras3: every input is a plain R object, so this runs even on a
-# node without TensorFlow.
-# Usage: Rscript --vanilla code/cluster/07_assemble.R [--strict]
-#        --strict exits with status 1 if anything is missing.
+# Usage: Rscript --vanilla code/cluster/07_assemble.R [--strict], --strict exits with status 1 if anything is missing.
 
 PROJECT_ROOT <- Sys.getenv("VISION_ROOT", unset = NA)
 if (is.na(PROJECT_ROOT)) {
@@ -148,7 +140,7 @@ if (lstm_ok) {
 
   lstm_results_flat <- unlist(model_results_lstm_app2, recursive = FALSE)
   stopifnot(length(lstm_results_flat) == nrow(results_table_lstm_app2))
-  # stronger than the Rmd's length check: flattened names must match the table keys
+  # flattened names must match the table keys
   stopifnot(identical(names(lstm_results_flat),
                       paste(results_table_lstm_app2$Window, results_table_lstm_app2$Config, sep = ".")))
   results_table_lstm_app2 <- harmonize_cv_se(results_table_lstm_app2,

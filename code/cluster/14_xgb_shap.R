@@ -5,10 +5,10 @@
 # xgb_shap_test() in code/xgb_early_stopping.R, on the same test set as the
 # reported test AUC, with additivity and probability checks.
 #
-# Reads:  rds/approach1/approach1_classical.rds
+# Inputs:  rds/approach1/approach1_classical.rds
 #         rds/classical_app2/w1.rds ... w7.rds
 #         rds/app3/classical/<subgroup>_w<1..7>.rds
-# Writes: results/shap/xgb_shap_mean_abs_all.csv   every feature, every model
+# Outputs: results/shap/xgb_shap_mean_abs_all.csv   every feature, every model
 #         results/shap/xgb_shap_top10.csv           top 10 per model (figure data)
 #         results/shap/xgb_shap_vs_gain_top10.csv   top-10 overlap, SHAP vs gain
 #         figures/shap/method1_xgb_shap_top10.png          Figure 3 (Day 1)
@@ -19,8 +19,7 @@
 # (13_thesis_tables.R) move to the Additional Files.
 # The CSVs cover every fitted model, "other" subgroup included. The Approach 3
 # figures cover the reported subgroups only (REPORT_SUBGROUP_KEYS).
-# Usage (from the project root): sbatch code/cluster/14_xgb_shap.sh
-#   or interactively:            Rscript --vanilla code/cluster/14_xgb_shap.R
+# Usage (from the project root): sbatch code/cluster/14_xgb_shap.sh or interactively: Rscript --vanilla code/cluster/14_xgb_shap.R
 
 PROJECT_ROOT <- Sys.getenv("VISION_ROOT", unset = NA)
 if (is.na(PROJECT_ROOT)) {

@@ -23,8 +23,8 @@ library(xfun)
 ```{r}
 source(here("code", "vision_wide.R"))
 
-baseline_df <- read.csv("data/base_dat.csv", header = T,row.names = 1)
-acute_df <- read.csv("data/final_acute_dataset_deliverable.csv",header = T)
+baseline_df <- read.csv("data/base_dat_deidentified.csv", header = T,row.names = 1)
+acute_df <- read.csv("data/final_acute_dataset_deliverable_deidentified.csv",header = T)
 
 final_df <- prepare_final_wide()
 ```

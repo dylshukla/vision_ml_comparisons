@@ -2,14 +2,9 @@
 #                        one observation window per array task (--array=1-7).
 #
 # Runs evaluate_models_across_windows() on a ONE-window list, then
-# harmonize_classical_summary() in the SAME job, while the caret fits are still
-# the in-memory objects that produced them (it calls predict() on them).
-# evaluate_models_across_windows() calls set.seed(seed) at the top of every
-# window, so window w alone gives the same result as window w inside the loop.
-#
-# Reads:  rds/processed_sets.rds
-# Writes: rds/classical_app2/w<w>.rds  (list: window, w, seconds, model_results)
-#         model_results = list(results = <that window>, summary = <3 harmonized rows>)
+# harmonize_classical_summary() with the caret fits
+# Inputs:  rds/processed_sets.rds
+# Outputs: rds/classical_app2/w<w>.rds  (list: window, w, seconds, model_results)
 
 PROJECT_ROOT <- Sys.getenv("VISION_ROOT", unset = NA)
 if (is.na(PROJECT_ROOT)) {
@@ -59,7 +54,7 @@ t0 <- Sys.time()
 model_results <- evaluate_models_across_windows(processed_sets[w])
 log_msg("fits done after ", round(as.numeric(difftime(Sys.time(), t0, units = "mins")), 1), " min")
 
-# Post-hoc harmonization -- same job, same in-memory caret fits
+# post-hoc harmonization
 model_results <- harmonize_classical_summary(model_results, processed_sets[w])
 
 secs <- as.numeric(difftime(Sys.time(), t0, units = "secs"))

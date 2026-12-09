@@ -6,13 +6,8 @@
 # saves rds/lstm_app2/w<w>_c<ii>.rds. Configs whose file already exists (and
 # reads back) are skipped, so resubmitting a timed-out task resumes it.
 #
-# Why one config at a time is identical to the Rmd's per-window call:
-# run_lstm_grid() simply lapply()s run_lstm_single() over config_list, and
-# run_lstm_single() -> run_lstm_model()/run_lstm_cv() re-seed R and TensorFlow
-# on entry, so a config's result does not depend on which configs ran before it.
-#
-# Reads:  rds/processed_sets_lstm.rds
-# Writes: rds/lstm_app2/w<w>_c<ii>.rds  (list: window, config_index, config_name,
+# Inputs:  rds/processed_sets_lstm.rds
+# Outputs: rds/lstm_app2/w<w>_c<ii>.rds  (list: window, config_index, config_name,
 #         timesteps, seconds, result)
 
 PROJECT_ROOT <- Sys.getenv("VISION_ROOT", unset = NA)
@@ -75,7 +70,7 @@ for (i in map$config_idx) {
     config_names = lstm_names[i],
     seed         = 6174,
     k_cv         = 5,
-    epochs       = 100,          # ceiling; early stopping decides the real count
+    epochs       = 100,
     early_stopping       = TRUE,
     patience             = 10,
     monitor              = "val_loss",
@@ -86,7 +81,7 @@ for (i in map$config_idx) {
   )[[1]]
 
   secs <- as.numeric(difftime(Sys.time(), t0, units = "secs"))
-  stopifnot(res$architecture$n_layers == 1)          # single-layer guard, per result
+  stopifnot(res$architecture$n_layers == 1)          # single-layer guard per result
   save_rds_atomic(list(window = window_name, w = w, config_index = i,
                        config_name = lstm_names[i], timesteps = timesteps,
                        seconds = secs, result = strip_keras(res)),

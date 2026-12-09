@@ -1,13 +1,10 @@
 # 01_preprocess.R -- vision_model.Rmd from "Setting Up" through "MLP Preprocessing"
-#                    and the LSTM split/verification chunks, including every
-#                    sanity check. Code is copied from the Rmd unchanged except:
-#                      * the Approach 1 one-hot backfill of test_traditional_wide
-#                        (formerly inside the elastic-net chunk) is applied HERE,
+#                    and the LSTM split/verification chunks. Code is copied from the Rmd unchanged with small revisions:
+#                      * the Approach 1 one-hot backfill of test_traditional_wide is applied HERE,
 #                        so the enet, RF and XGB stages all see the same test set;
-#                      * the objects later stages need are saved to rds/.
-# Reads:  data/base_dat_deidentified.csv, data/final_acute_dataset_deliverable_deidentified.csv
-#         (cluster: de-identified inputs only, as in the current vision_model.Rmd)
-# Writes: rds/processed_sets_lstm.rds, rds/processed_sets_mlp.rds,
+#                      *objects later stages require are saved to rds/.
+# Inputs:  data/base_dat_deidentified.csv, data/final_acute_dataset_deliverable_deidentified.csv
+# Outputs: rds/processed_sets_lstm.rds, rds/processed_sets_mlp.rds,
 #         rds/processed_sets.rds, rds/approach1_sets.rds, rds/window_info.rds
 
 PROJECT_ROOT <- Sys.getenv("VISION_ROOT", unset = NA)
@@ -34,9 +31,7 @@ source("code/vision_wide.R")
 source("code/cluster/cluster_setup.R")
 log_session("01_preprocess.R")
 
-# Cluster: the DE-IDENTIFIED files, read exactly as vision_model.Rmd reads them
-# (no row.names = 1 -- the de-identified CSVs have no row-name column, so
-# row.names = 1 would silently turn `id` into row names and drop the column).
+# (no row.names = 1 -- the de-identified CSVs have no row-name column, so row.names = 1 would silently turn `id` into row names and drop the column).
 baseline_df <- read.csv("data/base_dat_deidentified.csv", header = T)
 acute_df <- read.csv("data/final_acute_dataset_deliverable_deidentified.csv",header = T)
 stopifnot("id" %in% names(baseline_df), "id" %in% names(acute_df))
@@ -162,12 +157,7 @@ app1_dc <- drop_constant_cols(train_traditional_wide, test_traditional_wide,
 train_traditional_wide <- app1_dc$train
 test_traditional_wide  <- app1_dc$test
 
-# ── MOVED HERE from the Rmd's Approach 1 elastic-net test chunk ───────────────
-# In the Rmd this loop ran inside the enet chunk and mutated
-# test_traditional_wide in place; the RF and XGB chunks silently relied on it.
-# It only touches the TEST half, so running it before any model is fitted is
-# equivalent -- and now every Approach 1 model sees the same test set by
-# construction.
+# ── moved from the Rmd's Approach 1 elastic-net test chunk ───────────────
 ## fill missing one-hot encoded vars from train to test with 0
 train_predictors <- setdiff(names(train_traditional_wide),
                             c("id", "sym_yn_d14"))

@@ -3,8 +3,8 @@
 # Array task t -> configs ((t-1)*MLP1_BLOCK_SIZE + 1) ... , the Rmd's exact
 # run_mlp_keras_single() call on train/test_traditional_wide_mlp.
 #
-# Reads:  rds/approach1_sets.rds
-# Writes: rds/mlp_app1/c<ii>.rds
+# Inputs:  rds/approach1_sets.rds
+# Outputs: rds/mlp_app1/c<ii>.rds
 
 PROJECT_ROOT <- Sys.getenv("VISION_ROOT", unset = NA)
 if (is.na(PROJECT_ROOT)) {

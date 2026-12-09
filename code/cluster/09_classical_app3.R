@@ -6,8 +6,8 @@
 # one-window list, then harmonize_classical_summary() in the same job.
 # Cells flagged "insufficient" in 08 are not fitted; a placeholder is saved.
 #
-# Reads:  rds/app3/processed_<subgroup>.rds
-# Writes: rds/app3/classical/<subgroup>_w<w>.rds
+# Inputs:  rds/app3/processed_<subgroup>.rds
+# Outputs: rds/app3/classical/<subgroup>_w<w>.rds
 
 PROJECT_ROOT <- Sys.getenv("VISION_ROOT", unset = NA)
 if (is.na(PROJECT_ROOT)) {

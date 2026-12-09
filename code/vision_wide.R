@@ -10,7 +10,7 @@ source(here::here("code", "xgb_early_stopping.R"))
 
 
 # ══════════════════════════════════════════════════════════════════════════════
-# Shared split / data-hygiene helpers
+# Shared split / data helpers
 #
 # Section tags used in this file: §3.5 = stratify every split; §3.6 = guard
 # against constant / single-level predictor columns, at the outer split AND
@@ -85,11 +85,6 @@ stratified_train_idx <- function(y, prop = 0.8, seed = 6174) {
 #' actually observed: such a column contributes no information but does make
 #' model.matrix() / glmnet error out ("contrasts can be applied only to factors
 #' with 2 or more levels").
-#'
-#' NOTE for LSTM data: do NOT use this on wide LSTM frames. There a predictor is
-#' one tensor feature spread over `_d1` ... `_dT` columns, and removing some of
-#' those columns but not others breaks build_lstm_tensor(). Use
-#' drop_constant_lstm_features() instead, which decides at the feature level.
 #'
 #' @param train    training split
 #' @param test     paired evaluation split (test fold, validation fold, ...);

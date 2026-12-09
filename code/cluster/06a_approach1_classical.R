@@ -1,18 +1,7 @@
-# 06a_approach1_classical.R -- Approach 1 (single window): elastic net, random
-#                              forest (ranger, 1000 trees), XGBoost with
-#                              hold-out early stopping. Grids: classical_grids().
+# 06a_approach1_classical.R -- Approach 1 (single window): elastic net, random forest (ranger, 1000 trees), XGBoost with hold-out early stopping. Grids: classical_grids().
 #
-# The three models run in ONE job in the Rmd's order on purpose: the XGBoost
-# chunk has no set.seed() of its own, so its CV folds depend on the RNG state
-# left behind by the random-forest chunks. Running enet -> RF -> XGB in sequence
-# reproduces that state exactly; splitting XGB into its own job would not.
-# The Rmd's interactive plot(roc) calls are written to PNGs instead.
-#
-# Reads:  rds/approach1_sets.rds (test_traditional_wide already backfilled in 01)
-# Writes: rds/approach1/approach1_classical.rds, results/approach1_xgb_varimp.csv,
-#         results/approach1_xgb_shap_mean_abs.csv, figures/method1_roc_{enet,rf,xgb}.png
-#
-# Test-set probabilities always use the "Yes" column (the positive class).
+# Inputs:  rds/approach1_sets.rds (test_traditional_wide already backfilled in 01)
+# Outputs: rds/approach1/approach1_classical.rds, results/approach1_xgb_varimp.csv,results/approach1_xgb_shap_mean_abs.csv, figures/method1_roc_{enet,rf,xgb}.png
 
 PROJECT_ROOT <- Sys.getenv("VISION_ROOT", unset = NA)
 if (is.na(PROJECT_ROOT)) {
@@ -54,7 +43,7 @@ save_roc_png <- function(roc_obj, file, main) {
 
 # ── logistic regression (elastic net), 5-fold cv ─────────────────────────────
 log_msg("elastic net")
-grids <- classical_grids()          # shared with Approaches 2 and 3 (vision_wide.R)
+grids <- classical_grids() # same as Approaches 2 and 3 (vision_wide.R)
 enet_grid <- grids$enet
 
 ctrl <- trainControl(
@@ -62,7 +51,7 @@ ctrl <- trainControl(
   number = 5,
   classProbs = TRUE,
   summaryFunction = combined_summary,
-  allowParallel = T          # no backend is registered, so caret runs sequentially (1 CPU per job by design)
+  allowParallel = T
 )
 
 set.seed(6174)
@@ -177,9 +166,9 @@ rf_summary <- data.frame(
   Test_AUC_SE    = sqrt(rf_auc_var)
 )
 
-# ── xgboost (no set.seed in the Rmd chunk -- see header) ──────────────────────
+# ── xgboost ──────────────────────
 log_msg("xgboost")
-xgb_grid <- grids$xgb               # 1,296 rows; rounds chosen by early stopping
+xgb_grid <- grids$xgb # early stopping
 
 xgb_model <- train(
   sym_yn_d14 ~ . - id,
@@ -237,9 +226,7 @@ print(vi)
 write.csv(data.frame(feature = rownames(vi$importance), vi$importance, row.names = NULL),
           file.path(DIRS$results, "approach1_xgb_varimp.csv"), row.names = FALSE)
 
-# test-set SHAP (log-odds) for the selected XGBoost model. A failed additivity
-# or probability check is recorded, the fits are still saved, and the job then
-# exits with an error so the failure is reviewed.
+# test-set SHAP (log-odds) for the selected XGBoost model
 shap_app1 <- tryCatch(xgb_shap_test(xgb_model, test_traditional_wide),
                       error = function(e) list(error = conditionMessage(e)))
 if (is.null(shap_app1$error)) {

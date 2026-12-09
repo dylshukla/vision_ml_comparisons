@@ -1,14 +1,11 @@
 # 11_lstm_app3.R -- tuned single-layer LSTM, Approach 3.
 # --array=1-140 = 35 (subgroup, window) cells x 4 blocks of 18 configs.
 #
-# Same as 03_lstm_app2.R: the "full" 72-config single-layer grid, the exact
-# run_lstm_grid() arguments (100-epoch ceiling, early stopping on val_loss with
-# patience 10 and best weights restored, 5-fold CV, threshold 0.5, seed 6174),
-# $model stripped, one .rds per config, finished configs skipped.
+# Same as 03_lstm_app2.R
 # Inputs come from preprocess_lstm() (symptom items as raw 1-4 codes per day).
 #
-# Reads:  rds/app3/processed_<subgroup>.rds
-# Writes: rds/app3/lstm/<subgroup>_w<w>_c<ii>.rds
+# Inputs:  rds/app3/processed_<subgroup>.rds
+# Outputs: rds/app3/lstm/<subgroup>_w<w>_c<ii>.rds
 
 PROJECT_ROOT <- Sys.getenv("VISION_ROOT", unset = NA)
 if (is.na(PROJECT_ROOT)) {

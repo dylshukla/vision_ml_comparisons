@@ -12,9 +12,7 @@
 #     of predictors is removed), and out-of-bag error at half and all trees
 #     (randomForest) or at all trees (ranger, Approach 1).
 #
-# Writes: results/tuning_checks/selected_tunes.csv
-#         results/tuning_checks/xgb_rounds_by_window.csv
-#         results/tuning_checks/edge_counts.csv
+# Outputs: results/tuning_checks/selected_tunes.csv,results/tuning_checks/xgb_rounds_by_window.csv, results/tuning_checks/edge_counts.csv
 # Usage (from the project root): sbatch code/cluster/15_tuning_checks.sh
 
 PROJECT_ROOT <- Sys.getenv("VISION_ROOT", unset = NA)
